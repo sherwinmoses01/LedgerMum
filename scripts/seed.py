@@ -23,7 +23,7 @@ DATA_DIR = ROOT / "data"
 
 SUPABASE_URL = os.environ.get("SUPABASE_URL") or os.environ.get("NEXT_PUBLIC_SUPABASE_URL")
 SERVICE_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
-DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "LedgerMumDemo2025!")
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD")
 
 MERCHANT_RULES = [
     (r"\b(blinkit|zepto|instamart|dunzo)\b", "Quick Commerce"),
@@ -84,8 +84,8 @@ def ensure_demo_user(email: str, name: str) -> str:
 
 
 def main():
-    if not SUPABASE_URL or not SERVICE_KEY:
-        print("Missing SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in environment.", file=sys.stderr)
+    if not SUPABASE_URL or not SERVICE_KEY or not DEMO_PASSWORD:
+        print("Missing SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, or DEMO_PASSWORD in environment.", file=sys.stderr)
         sys.exit(1)
 
     acc_path = DATA_DIR / "accounts.csv"

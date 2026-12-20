@@ -5,7 +5,13 @@ import { DEMO_CONFIG } from "@/lib/config";
 
 export async function POST() {
   const email = DEMO_CONFIG.defaultEmail;
-  const password = process.env.DEMO_PASSWORD || "LedgerMumDemo2025!";
+  const password = process.env.DEMO_PASSWORD;
+  if (!password) {
+    return NextResponse.json(
+      { error: "DEMO_PASSWORD is not configured on the server." },
+      { status: 500 }
+    );
+  }
   const admin = createAdminClient();
   const supabase = await createClient();
 
