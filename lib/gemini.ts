@@ -3,7 +3,7 @@
 
 export async function callGeminiJson<T>(prompt: string): Promise<T | null> {
   const apiKey = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   if (!apiKey) return null;
 
   try {
@@ -38,7 +38,7 @@ export async function callGeminiJson<T>(prompt: string): Promise<T | null> {
 
 export async function callGeminiText(prompt: string): Promise<string | null> {
   const apiKey = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   if (!apiKey) return null;
 
   try {
@@ -75,7 +75,7 @@ export async function readBillPhotoWithGemini(
   mimeType: string
 ): Promise<{ amount: number | null; merchant: string | null; date: string | null; category: string | null; note: string | null } | null> {
   const apiKey = process.env.GEMINI_API_KEY;
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
   if (!apiKey) return null;
 
   try {
