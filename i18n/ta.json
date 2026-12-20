@@ -1,0 +1,30 @@
+{
+  "appName": "LedgerMum",
+  "tagline": "உங்கள் அமைதியான தினசரி பணத் திட்டம்",
+  "views": {
+    "day": "நாள்",
+    "month": "மாதம்",
+    "year": "ஆண்டு"
+  },
+  "home": {
+    "safeToday": "இன்று செலவழிக்க பாதுகாப்பான தொகை",
+    "leftMonth": "அடுத்த சம்பளம் வரை மீதி",
+    "leftYear": "அடுத்த 12 மாதங்களுக்கு மீதி",
+    "howCalculated": "இது எப்படி கணக்கிடப்பட்டது?",
+    "addExpense": "செலவு சேர்க்க",
+    "voice": "குரல்",
+    "menu": "பட்டியல்",
+    "voiceFooter": "Voice by ElevenLabs"
+  },
+  "menu": {
+    "upcomingBills": "வரவிருக்கும் பில்கள்",
+    "monthProgress": "மாத முன்னேற்றம்",
+    "kidsHousehold": "குழந்தைகள் & குடும்பம்",
+    "medical": "மருத்துவ சேமிப்பு",
+    "myMoney": "என் சொந்த செலவு",
+    "suggestions": "இன்றைய ஆலோசனை",
+    "goals": "இலக்குகள் & ஒப்பீடு",
+    "transactions": "பரிவர்த்தனைகள்",
+    "profile": "சுயவிவரம் & அமைப்புகள்"
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "appName": "LedgerMum",
+  "tagline": "Your calm daily money plan",
+  "views": {
+    "day": "Day",
+    "month": "Month",
+    "year": "Year"
+  },
+  "home": {
+    "safeToday": "Safe to spend today",
+    "leftMonth": "Left until payday",
+    "leftYear": "Left for the next 12 months",
+    "howCalculated": "How is this calculated?",
+    "addExpense": "Add expense",
+    "voice": "Voice",
+    "menu": "Menu",
+    "voiceFooter": "Voice by ElevenLabs"
+  },
+  "menu": {
+    "upcomingBills": "Upcoming bills",
+    "monthProgress": "Month progress",
+    "kidsHousehold": "Kids & household",
+    "medical": "Medical buffer",
+    "myMoney": "My allowance",
+    "suggestions": "Today's suggestion",
+    "goals": "Goals & what-if",
+    "transactions": "Transactions",
+    "profile": "Profile & settings"
+  }
+}
