@@ -32,19 +32,37 @@ export async function POST() {
     }
   }
 
-  const { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({
+  let { data: signIn, error: signInErr } = await supabase.auth.signInWithPassword({
     email,
     password,
   });
 
+  // Fallback without SUPABASE_SERVICE_ROLE_KEY: self-create demo account via standard signUp
+  if ((signInErr || !signIn.user) && !admin) {
+    const { data: signUp, error: signUpErr } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { data: { full_name: "Anitha" } },
+    });
+    if (!signUpErr && signUp.user && signUp.session) {
+      signIn = { user: signUp.user, session: signUp.session };
+      signInErr = null;
+    } else if (signUpErr) {
+      return NextResponse.json(
+        { error: signUpErr.message || "Could not create demo account." },
+        { status: 500 }
+      );
+    }
+  }
+
   if (signInErr || !signIn.user) {
     return NextResponse.json(
       {
-        error: admin
-          ? signInErr?.message || "Could not sign in to demo account."
-          : "Demo login requires SUPABASE_SERVICE_ROLE_KEY on the server, or create an account with email.",
+        error:
+          signInErr?.message ||
+          "Demo account created, please disable email confirmation in Supabase Auth or set SUPABASE_SERVICE_ROLE_KEY.",
       },
-      { status: admin ? 500 : 501 }
+      { status: 500 }
     );
   }
 
