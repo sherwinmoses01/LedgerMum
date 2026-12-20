@@ -23,8 +23,11 @@ export async function GET() {
     return NextResponse.json({ suggestion: existing });
   }
 
+  const language = ctx.profile?.language === "ta" ? "ta" : "en";
   const summary = computePlanSummary({
-    userName: ctx.profile?.name || "Amma",
+    userName: ctx.profile?.name || "",
+    city: ctx.profile?.city ?? null,
+    language,
     isDemo: Boolean(ctx.profile?.is_demo),
     asOf: ctx.asOf,
     view: "day",
@@ -42,9 +45,10 @@ export async function GET() {
     ctx.transactions,
     ctx.asOf,
     summary.upcomingBills,
-    summary.balance
+    summary.balance,
+    language
   );
-  const text = await generateSuggestionText(structured);
+  const text = await generateSuggestionText(structured, language);
 
   const { data: inserted, error } = await supabase
     .from("suggestions")

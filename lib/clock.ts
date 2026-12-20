@@ -1,9 +1,11 @@
 // Per-user clock anchored in IST (+05:30).
 // Real users get today's IST date; demo users get profiles.demo_as_of.
 
+import { DEMO_CONFIG } from "./config.ts";
+
 const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-export const DEMO_MIN_DATE = "2025-11-02";
-export const DEMO_MAX_DATE = "2025-11-30";
+export const DEMO_MIN_DATE = DEMO_CONFIG.minDate;
+export const DEMO_MAX_DATE = DEMO_CONFIG.maxDate;
 
 export function todayISTDateString(now: Date = new Date()): string {
   const ist = new Date(now.getTime() + IST_OFFSET_MS);
@@ -63,18 +65,18 @@ export function safeDateInMonth(year: number, month1to12: number, day: number): 
   return `${year}-${String(month1to12).padStart(2, "0")}-${String(clamped).padStart(2, "0")}`;
 }
 
-export function formatShortDate(dateStr: string): string {
+export function formatShortDate(dateStr: string, locale = "en-IN"): string {
   const d = parseDateUTC(dateStr);
-  return d.toLocaleDateString("en-IN", {
+  return d.toLocaleDateString(locale, {
     day: "numeric",
     month: "short",
     timeZone: "UTC",
   });
 }
 
-export function formatDisplayDate(dateStr: string): string {
+export function formatDisplayDate(dateStr: string, locale = "en-IN"): string {
   const d = parseDateUTC(dateStr);
-  return d.toLocaleDateString("en-IN", {
+  return d.toLocaleDateString(locale, {
     weekday: "short",
     day: "numeric",
     month: "short",

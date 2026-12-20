@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, Suspense } from "react";
+import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Menu, Plus, Mic, Volume2, Loader2, Sparkles, CalendarDays } from "lucide-react";
 import { HeroNumber } from "@/components/HeroNumber";
@@ -11,10 +12,11 @@ import { AddExpenseSheet } from "@/components/AddExpenseSheet";
 import { VoiceSheet } from "@/components/VoiceSheet";
 import { formatShortDate } from "@/lib/clock";
 import { formatINR, type PlanSummary, type PlanView } from "@/lib/types";
-import Link from "next/link";
+import { useT } from "@/lib/i18n";
 
 export default function HomePage() {
   const queryClient = useQueryClient();
+  const { t, language, locale } = useT();
   const [view, setView] = useState<PlanView>("day");
   const [menuOpen, setMenuOpen] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
@@ -25,7 +27,7 @@ export default function HomePage() {
   const touchStartX = useRef<number | null>(null);
 
   const { data: summary, isLoading, error } = useQuery<PlanSummary>({
-    queryKey: ["plan-summary", view],
+    queryKey: ["plan-summary", view, language],
     queryFn: async () => {
       const res = await fetch(`/api/plan/summary?view=${view}`);
       if (!res.ok) throw new Error("Failed to load plan");
@@ -54,16 +56,30 @@ export default function HomePage() {
     if (!summary || speaking) return;
     setSpeaking(true);
     const nextBill = summary.upcomingBills[0];
+    const spokenAmount = formatINR(summary.heroAmount, { compact: view === "year", locale });
     const text =
       view === "day"
-        ? `You can spend ${formatINR(summary.heroAmount)} today.${nextBill ? ` Next bill is ${nextBill.label} on ${formatShortDate(nextBill.dueDate)}.` : ""}`
-        : `You have ${formatINR(summary.heroAmount, { compact: view === "year" })} ${view === "month" ? "left until payday" : "left for the next 12 months"}.`;
+        ? [
+            t("home.spokenDay", { amount: spokenAmount }),
+            nextBill
+              ? t("home.spokenNextBill", {
+                  label: nextBill.label,
+                  date: formatShortDate(nextBill.dueDate, locale),
+                })
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : t("home.spokenPeriod", {
+            amount: spokenAmount,
+            period: view === "month" ? t("home.leftMonth") : t("home.leftYear"),
+          });
 
     try {
       const res = await fetch("/api/voice/speak", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, language: "en" }),
+        body: JSON.stringify({ text, language }),
       });
 
       const ct = res.headers.get("content-type") || "";
@@ -79,10 +95,9 @@ export default function HomePage() {
         return;
       }
 
-      // Automatic browser speech synthesis fallback (Section 15)
       if ("speechSynthesis" in window) {
         const utter = new SpeechSynthesisUtterance(text);
-        utter.lang = "en-IN";
+        utter.lang = locale;
         utter.onend = () => setSpeaking(false);
         utter.onerror = () => setSpeaking(false);
         window.speechSynthesis.speak(utter);
@@ -117,23 +132,24 @@ export default function HomePage() {
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      {/* Top Bar */}
       <header className="flex items-center justify-between px-4 pt-4 pb-2">
         <button
           type="button"
           onClick={() => setMenuOpen(true)}
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-[#eae4da] bg-white text-[#17211c] shadow-xs active:scale-95"
-          aria-label="Open menu"
+          className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-ink shadow-xs active:scale-95"
+          aria-label={t("home.menu")}
         >
           <Menu className="h-5 w-5" />
         </button>
 
         <div className="flex flex-col items-center">
-          <span className="text-sm font-bold tracking-tight text-[#17211c]">LedgerMum</span>
+          <span className="text-sm font-bold tracking-tight text-ink">{t("appName")}</span>
           {summary && (
-            <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-[#f2ede4] px-2.5 py-0.5 text-[10px] font-semibold text-[#5d6963]">
+            <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[10px] font-semibold text-muted">
               <CalendarDays className="h-3 w-3" />
-              {summary.isDemo ? `Demo · ${formatShortDate(summary.asOf)}` : formatShortDate(summary.asOf)}
+              {summary.isDemo
+                ? t("home.demoBadge", { date: formatShortDate(summary.asOf, locale) })
+                : formatShortDate(summary.asOf, locale)}
             </span>
           )}
         </div>
@@ -142,28 +158,27 @@ export default function HomePage() {
           type="button"
           onClick={handleSpeak}
           disabled={!summary || speaking}
-          className={`flex h-11 w-11 items-center justify-center rounded-full border border-[#eae4da] bg-white text-[#1b5e4a] shadow-xs active:scale-95 ${
-            speaking ? "animate-pulse bg-[#ecf8f3]" : ""
+          className={`flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-brand shadow-xs active:scale-95 ${
+            speaking ? "animate-pulse bg-ok-bg" : ""
           }`}
-          aria-label="Listen to daily summary"
-          title="Listen to daily summary"
+          aria-label={t("home.listen")}
+          title={t("home.listen")}
         >
           <Volume2 className="h-5 w-5" />
         </button>
       </header>
 
-      {/* Center Hero Zone (Section 1: serene, uncluttered home) */}
       <main className="flex flex-1 flex-col items-center justify-center px-2">
         {isLoading && (
-          <div className="flex flex-col items-center py-20 text-[#5d6963]">
-            <Loader2 className="h-7 w-7 animate-spin text-[#1b5e4a]" />
-            <p className="mt-3 text-sm">Calculating your safe spend...</p>
+          <div className="flex flex-col items-center py-20 text-muted">
+            <Loader2 className="h-7 w-7 animate-spin text-brand" />
+            <p className="mt-3 text-sm">{t("home.calculating")}</p>
           </div>
         )}
 
         {error && (
-          <div className="mx-5 rounded-2xl border border-[#fecdd3] bg-[#fff1f2] p-5 text-center text-sm text-[#be123c]">
-            Could not load your plan. Please refresh or sign in again.
+          <div className="mx-5 rounded-2xl border border-danger-line bg-danger-bg p-5 text-center text-sm text-danger">
+            {t("home.loadError")}
           </div>
         )}
 
@@ -184,26 +199,28 @@ export default function HomePage() {
             </div>
 
             {isEmptyAccount && (
-              <div className="mx-5 mt-8 rounded-2xl border border-[#eae4da] bg-white p-4 text-center shadow-xs">
-                <p className="text-sm font-semibold text-[#17211c]">Welcome to LedgerMum</p>
-                <p className="mt-1 text-xs text-[#5d6963]">
-                  Start the 8-step setup or load the Chennai persona A2 demo data.
-                </p>
+              <div className="mx-5 mt-8 rounded-2xl border border-line bg-card p-4 text-center shadow-xs">
+                <p className="text-sm font-semibold text-ink">{t("home.welcomeTitle")}</p>
+                <p className="mt-1 text-xs text-muted">{t("home.welcomeDesc")}</p>
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
                     onClick={handleLoadDemo}
                     disabled={loadingDemo}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#1b5e4a] py-2.5 text-xs font-bold text-white"
+                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand py-2.5 text-xs font-bold text-white"
                   >
-                    {loadingDemo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Sparkles className="h-3.5 w-3.5" />}
-                    Load A2 Demo
+                    {loadingDemo ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" />
+                    )}
+                    {t("home.loadDemo")}
                   </button>
                   <Link
                     href="/onboarding/1"
-                    className="flex flex-1 items-center justify-center rounded-xl border border-[#eae4da] bg-[#faf8f4] py-2.5 text-xs font-bold text-[#17211c]"
+                    className="flex flex-1 items-center justify-center rounded-xl border border-line bg-canvas py-2.5 text-xs font-bold text-ink"
                   >
-                    Start onboarding
+                    {t("home.startOnboarding")}
                   </Link>
                 </div>
               </div>
@@ -212,32 +229,38 @@ export default function HomePage() {
         )}
       </main>
 
-      {/* Bottom Thumb Action Zone */}
       <footer className="px-5 pt-4">
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[#eae4da] bg-white py-3.5 text-sm font-bold text-[#17211c] shadow-xs transition active:scale-[0.98]"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-card py-3.5 text-sm font-bold text-ink shadow-xs transition active:scale-[0.98]"
           >
-            <Plus className="h-4.5 w-4.5 text-[#1b5e4a]" />
-            Add expense
+            <Plus className="h-4.5 w-4.5 text-brand" />
+            {t("home.addExpense")}
           </button>
 
           <button
             type="button"
             onClick={() => setVoiceOpen(true)}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#1b5e4a] py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-[#154b3b] active:scale-[0.98]"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-brand-hover active:scale-[0.98]"
           >
             <Mic className="h-4.5 w-4.5" />
-            Voice
+            {t("home.voice")}
           </button>
         </div>
 
-        <p className="mt-3 text-center text-[11px] text-[#5d6963]">Voice by ElevenLabs</p>
+        <p className="mt-3 text-center text-[11px] text-muted">{t("home.voiceFooter")}</p>
       </footer>
 
-      <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} userName={summary?.userName} />
+      <Suspense fallback={null}>
+        <MenuDrawer
+          open={menuOpen}
+          onClose={() => setMenuOpen(false)}
+          userName={summary?.userName}
+          city={summary?.city}
+        />
+      </Suspense>
       {summary && (
         <BreakdownSheet open={explainOpen} onClose={() => setExplainOpen(false)} summary={summary} />
       )}

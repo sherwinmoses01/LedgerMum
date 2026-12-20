@@ -155,6 +155,8 @@ export interface PlanSummary {
   forecastEndBalance: number;
   warnings: string[];
   userName: string;
+  city: string | null;
+  language: Language;
   isDemo: boolean;
 }
 
@@ -180,22 +182,24 @@ export const CATEGORIES = [
   "Other",
 ] as const;
 
-export function formatINR(amount: number, opts?: { compact?: boolean }): string {
+export function formatINR(amount: number, opts?: { compact?: boolean; locale?: string }): string {
+  const locale = opts?.locale ?? "en-IN";
   const abs = Math.abs(amount);
   if (opts?.compact && abs >= 100000) {
     const lakhs = abs / 100000;
     const sign = amount < 0 ? "-" : "";
-    return `${sign}₹${lakhs.toFixed(2)} lakh`;
+    const unit = locale.startsWith("ta") ? "லட்சம்" : "lakh";
+    return `${sign}₹${lakhs.toFixed(2)} ${unit}`;
   }
-  return new Intl.NumberFormat("en-IN", {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 0,
   }).format(Math.round(amount));
 }
 
-export function formatINRExact(amount: number): string {
-  return new Intl.NumberFormat("en-IN", {
+export function formatINRExact(amount: number, locale = "en-IN"): string {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency: "INR",
     minimumFractionDigits: 2,

@@ -82,7 +82,9 @@ export async function loadPlanContext(userId: string) {
 export async function loadPlanSummary(userId: string, view: PlanView): Promise<PlanSummary> {
   const ctx = await loadPlanContext(userId);
   return computePlanSummary({
-    userName: ctx.profile?.name || "Amma",
+    userName: ctx.profile?.name || "",
+    city: ctx.profile?.city ?? null,
+    language: ctx.profile?.language === "ta" ? "ta" : "en",
     isDemo: Boolean(ctx.profile?.is_demo),
     asOf: ctx.asOf,
     view,

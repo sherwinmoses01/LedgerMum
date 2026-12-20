@@ -2,7 +2,9 @@ import { NextResponse } from "next/server";
 import { requireAuthedUser, loadPlanContext } from "@/lib/plan-loader";
 import { parseVoiceCommandLocal, transcribeAudio } from "@/lib/elevenlabs";
 import { endOfDayISTIso } from "@/lib/clock";
+import { UI_CONFIG } from "@/lib/config";
 import { computePlanSummary } from "@/lib/planner";
+import { formatINR } from "@/lib/types";
 
 export async function POST(request: Request) {
   const { supabase, user } = await requireAuthedUser();
@@ -13,7 +15,6 @@ export async function POST(request: Request) {
   let usedFallback = false;
 
   if (contentType.includes("application/json")) {
-    // Browser Web Speech API transcript fallback path
     const body = await request.json().catch(() => ({}));
     transcript = typeof body.transcript === "string" ? body.transcript.trim() : "";
     usedFallback = true;
@@ -36,20 +37,28 @@ export async function POST(request: Request) {
 
   const parsed = parseVoiceCommandLocal(transcript);
   const ctx = await loadPlanContext(user.id);
+  const language = ctx.profile?.language === "ta" ? "ta" : "en";
+  const locale = language === "ta" ? "ta-IN" : "en-IN";
+  const windowDays = UI_CONFIG.voiceQuestionWindowDays;
 
   let answerText: string | null = null;
   if (parsed.intent === "ask_question") {
     const lower = transcript.toLowerCase();
     const cutoffMs = new Date(endOfDayISTIso(ctx.asOf)).getTime();
-    const weekAgoMs = cutoffMs - 7 * 86_400_000;
-    const weekDebits = ctx.transactions.filter((t) => {
+    const windowStartMs = cutoffMs - windowDays * 86_400_000;
+    const recentDebits = ctx.transactions.filter((t) => {
       const ms = new Date(t.occurred_at).getTime();
-      return t.direction === "debit" && ms >= weekAgoMs && ms <= cutoffMs;
+      return t.direction === "debit" && ms >= windowStartMs && ms <= cutoffMs;
     });
 
-    if (lower.includes("can i spend") || lower.includes("balance")) {
+    const sumMatching = (re: RegExp) =>
+      recentDebits.filter((t) => re.test(t.category ?? "")).reduce((s, t) => s + Number(t.amount), 0);
+
+    if (lower.includes("can i spend") || lower.includes("balance") || lower.includes("இருப்பு") || lower.includes("மீதி")) {
       const summary = computePlanSummary({
-        userName: ctx.profile?.name || "Amma",
+        userName: ctx.profile?.name || "",
+        city: ctx.profile?.city ?? null,
+        language,
         isDemo: Boolean(ctx.profile?.is_demo),
         asOf: ctx.asOf,
         view: "day",
@@ -61,15 +70,54 @@ export async function POST(request: Request) {
         allowance: ctx.allowance,
         goals: ctx.goals,
       });
-      answerText = `You can safely spend ₹${summary.heroAmount.toLocaleString("en-IN")} today. Your balance is ₹${Math.round(summary.balance).toLocaleString("en-IN")}.`;
-    } else if (lower.includes("grocer") || lower.includes("veg")) {
-      const total = weekDebits
-        .filter((t) => /grocer|veg|dairy|quick/i.test(t.category ?? ""))
-        .reduce((s, t) => s + Number(t.amount), 0);
-      answerText = `You spent ₹${Math.round(total).toLocaleString("en-IN")} on groceries and vegetables in the last 7 days.`;
+      answerText =
+        language === "ta"
+          ? `இன்று நீங்கள் ${formatINR(summary.heroAmount, { locale })} செலவிடலாம். உங்கள் இருப்பு ${formatINR(summary.balance, { locale })}.`
+          : `You can safely spend ${formatINR(summary.heroAmount, { locale })} today. Your balance is ${formatINR(summary.balance, { locale })}.`;
+    } else if (/grocer|veg|dairy|மளிகை|காய்கறி/.test(lower)) {
+      const total = sumMatching(/grocer|veg|dairy|quick/i);
+      answerText =
+        language === "ta"
+          ? `கடந்த ${windowDays} நாட்களில் மளிகை மற்றும் காய்கறிக்கு ${formatINR(total, { locale })} செலவிடப்பட்டுள்ளது.`
+          : `You spent ${formatINR(total, { locale })} on groceries and vegetables in the last ${windowDays} days.`;
+    } else if (/transport|cab|auto|bus|metro|fuel|ஆட்டோ|பேருந்து/.test(lower)) {
+      const total = sumMatching(/transport|fuel/i);
+      answerText =
+        language === "ta"
+          ? `கடந்த ${windowDays} நாட்களில் பயணத்திற்கு ${formatINR(total, { locale })} செலவிடப்பட்டுள்ளது.`
+          : `You spent ${formatINR(total, { locale })} on transport and fuel in the last ${windowDays} days.`;
+    } else if (/med|pharmacy|doctor|மருந்து|மருத்துவம்/.test(lower)) {
+      const total = sumMatching(/medical/i);
+      answerText =
+        language === "ta"
+          ? `கடந்த ${windowDays} நாட்களில் மருத்துவத்திற்கு ${formatINR(total, { locale })} செலவிடப்பட்டுள்ளது.`
+          : `You spent ${formatINR(total, { locale })} on medical items in the last ${windowDays} days.`;
+    } else if (/bill|rent|emi|பில்|வாடகை/.test(lower)) {
+      const summary = computePlanSummary({
+        userName: ctx.profile?.name || "",
+        language,
+        isDemo: Boolean(ctx.profile?.is_demo),
+        asOf: ctx.asOf,
+        view: "day",
+        openingBalance: ctx.openingBalance,
+        transactions: ctx.transactions,
+        incomeSources: ctx.incomeSources,
+        recurringBills: ctx.recurringBills,
+        medicalItems: ctx.medicalItems,
+        allowance: ctx.allowance,
+        goals: ctx.goals,
+      });
+      const upcomingTotal = summary.upcomingBills.reduce((s, b) => s + b.amount, 0);
+      answerText =
+        language === "ta"
+          ? `அடுத்த சம்பளம் முன் ${summary.upcomingBills.length} பில்கள் (${formatINR(upcomingTotal, { locale })}) வரவுள்ளன.`
+          : `You have ${summary.upcomingBills.length} upcoming bill(s) totalling ${formatINR(upcomingTotal, { locale })} before payday.`;
     } else {
-      const total = weekDebits.reduce((s, t) => s + Number(t.amount), 0);
-      answerText = `Your total spending in the last 7 days is ₹${Math.round(total).toLocaleString("en-IN")}.`;
+      const total = recentDebits.reduce((s, t) => s + Number(t.amount), 0);
+      answerText =
+        language === "ta"
+          ? `கடந்த ${windowDays} நாட்களின் மொத்த செலவு ${formatINR(total, { locale })}.`
+          : `Your total spending in the last ${windowDays} days is ${formatINR(total, { locale })}.`;
     }
   }
 

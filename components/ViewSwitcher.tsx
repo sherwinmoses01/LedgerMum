@@ -1,12 +1,9 @@
 "use client";
 
 import type { PlanView } from "@/lib/types";
+import { useT } from "@/lib/i18n";
 
-const VIEWS: { value: PlanView; label: string }[] = [
-  { value: "day", label: "Day" },
-  { value: "month", label: "Month" },
-  { value: "year", label: "Year" },
-];
+const VIEWS: PlanView[] = ["day", "month", "year"];
 
 export function ViewSwitcher({
   value,
@@ -15,22 +12,24 @@ export function ViewSwitcher({
   value: PlanView;
   onChange: (v: PlanView) => void;
 }) {
+  const { t } = useT();
+
   return (
-    <div className="mx-auto flex w-full max-w-[290px] rounded-full border border-[#eae4da] bg-[#f2ede4] p-1">
-      {VIEWS.map((item) => {
-        const active = value === item.value;
+    <div className="mx-auto flex w-full max-w-[290px] rounded-full border border-line bg-surface p-1">
+      {VIEWS.map((view) => {
+        const active = value === view;
         return (
           <button
-            key={item.value}
+            key={view}
             type="button"
-            onClick={() => onChange(item.value)}
+            onClick={() => onChange(view)}
             className={`flex-1 rounded-full py-2.5 text-sm font-semibold transition-all ${
               active
-                ? "bg-white text-[#17211c] shadow-[0_2px_8px_rgba(23,33,28,0.08)]"
-                : "text-[#5d6963] hover:text-[#17211c]"
+                ? "bg-card text-ink shadow-[0_2px_8px_rgba(23,33,28,0.08)]"
+                : "text-muted hover:text-ink"
             }`}
           >
-            {item.label}
+            {t(`views.${view}`)}
           </button>
         );
       })}

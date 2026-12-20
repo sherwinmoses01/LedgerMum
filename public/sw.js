@@ -1,9 +1,14 @@
-const CACHE_NAME = "ledgermum-shell-v1";
-const PLAN_CACHE = "ledgermum-plan-v1";
+const CACHE_VERSION = "v2";
+const CACHE_NAME = `ledgermum-shell-${CACHE_VERSION}`;
+const PLAN_CACHE = `ledgermum-plan-${CACHE_VERSION}`;
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(["/", "/login", "/icons/icon.svg"]))
+    caches
+      .open(CACHE_NAME)
+      .then((cache) =>
+        cache.addAll(["/", "/login", "/icons/icon.svg", "/icons/icon-192.png", "/icons/icon-512.png"])
+      )
   );
   self.skipWaiting();
 });
@@ -25,7 +30,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET") return;
 
-  // Network-first for plan summary with offline cache fallback (Section 5.3)
   if (url.pathname.startsWith("/api/plan/summary")) {
     event.respondWith(
       fetch(event.request)
@@ -39,7 +43,6 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Skip other API routes
   if (url.pathname.startsWith("/api/")) return;
 
   event.respondWith(

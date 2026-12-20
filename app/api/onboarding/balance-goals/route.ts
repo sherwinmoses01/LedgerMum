@@ -47,11 +47,20 @@ export async function POST(request: Request) {
     }
   }
 
-  await supabase.from("goals").delete().eq("user_id", user.id);
   if (parsed.data.goals.length > 0) {
-    await supabase.from("goals").insert(
-      parsed.data.goals.map((g) => ({ ...g, user_id: user.id }))
-    );
+    const { data: existingGoals } = await supabase
+      .from("goals")
+      .select("id, label")
+      .eq("user_id", user.id);
+    const byLabel = new Map((existingGoals ?? []).map((g) => [g.label.trim().toLowerCase(), g.id]));
+    for (const g of parsed.data.goals) {
+      const existingId = byLabel.get(g.label.trim().toLowerCase());
+      if (existingId) {
+        await supabase.from("goals").update(g).eq("id", existingId).eq("user_id", user.id);
+      } else {
+        await supabase.from("goals").insert({ ...g, user_id: user.id });
+      }
+    }
   }
 
   if (parsed.data.completeOnboarding) {

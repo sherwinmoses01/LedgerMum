@@ -1,18 +1,41 @@
 @import "tailwindcss";
 
+@theme {
+  --color-canvas: #faf8f4;
+  --color-outer: #f1ede6;
+  --color-card: #ffffff;
+  --color-surface: #f2ede4;
+  --color-line: #eae4da;
+  --color-line-strong: #d6cfc2;
+  --color-ink: #17211c;
+  --color-muted: #5d6963;
+  --color-brand: #1b5e4a;
+  --color-brand-hover: #154b3b;
+  --color-ok: #0d7a56;
+  --color-ok-bg: #ecf8f3;
+  --color-ok-line: #cfe7dc;
+  --color-warn: #b45309;
+  --color-warn-ink: #92400e;
+  --color-warn-bg: #fef6e6;
+  --color-warn-line: #f5d59c;
+  --color-danger: #be123c;
+  --color-danger-bg: #fff1f2;
+  --color-danger-line: #fecdd3;
+}
+
 :root {
-  --bg-canvas: #faf8f4;
-  --bg-card: #ffffff;
-  --border-soft: #eae4da;
-  --ink-primary: #17211c;
-  --ink-muted: #5d6963;
-  --status-green: #0d7a56;
-  --status-green-bg: #ecf8f3;
-  --status-amber: #b45309;
-  --status-amber-bg: #fef6e6;
-  --status-red: #be123c;
-  --status-red-bg: #fff1f2;
-  --brand-accent: #1b5e4a;
+  --bg-canvas: var(--color-canvas);
+  --bg-card: var(--color-card);
+  --border-soft: var(--color-line);
+  --ink-primary: var(--color-ink);
+  --ink-muted: var(--color-muted);
+  --status-green: var(--color-ok);
+  --status-green-bg: var(--color-ok-bg);
+  --status-amber: var(--color-warn);
+  --status-amber-bg: var(--color-warn-bg);
+  --status-red: var(--color-danger);
+  --status-red-bg: var(--color-danger-bg);
+  --brand-accent: var(--color-brand);
 }
 
 * {
@@ -22,8 +45,8 @@
 
 html,
 body {
-  background-color: #f1ede6;
-  color: var(--ink-primary);
+  background-color: var(--color-outer);
+  color: var(--color-ink);
   font-family: var(--font-plus-jakarta), -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   margin: 0;
   padding: 0;
@@ -37,11 +60,10 @@ body {
 @media (max-width: 520px) {
   html,
   body {
-    background-color: var(--bg-canvas);
+    background-color: var(--color-canvas);
   }
 }
 
-/* Smooth sheet animations */
 @keyframes slideUp {
   from {
     transform: translateY(100%);

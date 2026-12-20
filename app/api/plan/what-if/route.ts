@@ -25,7 +25,8 @@ export async function POST(request: Request) {
   const scenario = parsed.data;
 
   const baseDay = computePlanSummary({
-    userName: ctx.profile?.name || "Amma",
+    userName: ctx.profile?.name || "",
+    language: ctx.profile?.language === "ta" ? "ta" : "en",
     isDemo: Boolean(ctx.profile?.is_demo),
     asOf: ctx.asOf,
     view: "day",
@@ -40,7 +41,8 @@ export async function POST(request: Request) {
   });
 
   const baseYear = computePlanSummary({
-    userName: ctx.profile?.name || "Amma",
+    userName: ctx.profile?.name || "",
+    language: ctx.profile?.language === "ta" ? "ta" : "en",
     isDemo: Boolean(ctx.profile?.is_demo),
     asOf: ctx.asOf,
     view: "year",
@@ -95,7 +97,8 @@ export async function POST(request: Request) {
       : ctx.allowance;
 
   const newDay = computePlanSummary({
-    userName: ctx.profile?.name || "Amma",
+    userName: ctx.profile?.name || "",
+    language: ctx.profile?.language === "ta" ? "ta" : "en",
     isDemo: Boolean(ctx.profile?.is_demo),
     asOf: ctx.asOf,
     view: "day",
@@ -110,7 +113,8 @@ export async function POST(request: Request) {
   });
 
   const newYear = computePlanSummary({
-    userName: ctx.profile?.name || "Amma",
+    userName: ctx.profile?.name || "",
+    language: ctx.profile?.language === "ta" ? "ta" : "en",
     isDemo: Boolean(ctx.profile?.is_demo),
     asOf: ctx.asOf,
     view: "year",

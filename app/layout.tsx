@@ -34,7 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={plusJakarta.variable}>
       <body className="antialiased">
         <Providers>
-          <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-[#faf8f4] shadow-[0_0_40px_rgba(23,33,28,0.06)]">
+          <div className="mx-auto min-h-dvh w-full max-w-[480px] bg-canvas shadow-[0_0_40px_rgba(23,33,28,0.06)]">
             {children}
           </div>
         </Providers>

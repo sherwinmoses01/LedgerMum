@@ -186,15 +186,18 @@ export interface ParsedVoiceCommand {
 export function parseVoiceCommandLocal(transcript: string): ParsedVoiceCommand {
   const lower = transcript.toLowerCase();
 
-  // Check for question patterns first
+  // Check for question patterns first (English + Tamil)
   if (
     lower.includes("how much") ||
     lower.includes("what did i spend") ||
-    lower.includes("spent on") && lower.includes("?") ||
+    (lower.includes("spent on") && lower.includes("?")) ||
     lower.includes("total") ||
     lower.startsWith("show") ||
     lower.includes("balance") ||
-    lower.includes("can i spend")
+    lower.includes("can i spend") ||
+    lower.includes("எவ்வளவு") ||
+    lower.includes("மீதி") ||
+    lower.includes("இருப்பு")
   ) {
     return {
       intent: "ask_question",
@@ -202,21 +205,28 @@ export function parseVoiceCommandLocal(transcript: string): ParsedVoiceCommand {
     };
   }
 
-  // Expense logging: e.g. "Spent ₹120 on vegetables", "log 250 uber", "paid 450 milk"
+  // Expense logging: e.g. "Spent ₹120 on vegetables", "காய்கறிக்கு ₹120 செலவு"
   const amtMatch = transcript.replace(/,/g, "").match(/(?:₹|rs\.?|rupees?\s*)?(\d+(?:\.\d{1,2})?)/i);
   const amount = amtMatch ? Number(amtMatch[1]) : undefined;
 
   let category = "Other";
-  if (/veg|vegetable|tomato|onion|keerai|fruit|milk|aavin|dairy/.test(lower)) category = "Vegetables & Dairy";
-  else if (/grocer|rice|dal|store|supermarket|provision/.test(lower)) category = "Groceries";
-  else if (/blinkit|zepto|instamart/.test(lower)) category = "Quick Commerce";
-  else if (/auto|cab|uber|ola|metro|bus|train|rapido/.test(lower)) category = "Transport";
-  else if (/petrol|diesel|fuel/.test(lower)) category = "Fuel";
-  else if (/coffee|tea|lunch|dinner|breakfast|snack|swiggy|zomato|food/.test(lower)) category = "Dining & Snacks";
-  else if (/med|tablet|pharmacy|apollo|doctor|clinic|hospital/.test(lower)) category = "Medical";
-  else if (/tuition|school|class|book/.test(lower)) category = "Education";
-  else if (/eb|electric|bill|gas|recharge|internet|airtel|jio/.test(lower)) category = "Utilities";
-  else if (/salon|self|parlour|treat|dress/.test(lower)) category = "Personal & Self-Care";
+  if (/\b(veg|vegetable|tomato|onion|fruit|milk|dairy|keerai)\b|காய்கறி|பால்|பழம்/.test(lower))
+    category = "Vegetables & Dairy";
+  else if (/\b(grocer|rice|dal|store|supermarket|provision)\b|மளிகை|அரிசி|பருப்பு/.test(lower))
+    category = "Groceries";
+  else if (/\b(blinkit|zepto|instamart)\b/.test(lower)) category = "Quick Commerce";
+  else if (/\b(auto|cab|uber|ola|metro|bus|train|rapido)\b|ஆட்டோ|பேருந்து|ரயில்/.test(lower))
+    category = "Transport";
+  else if (/\b(petrol|diesel|fuel)\b|பெட்ரோல்|டீசல்/.test(lower)) category = "Fuel";
+  else if (/\b(coffee|tea|lunch|dinner|breakfast|snack|swiggy|zomato|food)\b|உணவு|காபி|டீ/.test(lower))
+    category = "Dining & Snacks";
+  else if (/\b(med|medicine|tablet|pharmacy|doctor|clinic|hospital)\b|மருந்து|மருத்துவம்/.test(lower))
+    category = "Medical";
+  else if (/\b(tuition|school|class|book)\b|பள்ளி|வகுப்பு|புத்தகம்/.test(lower)) category = "Education";
+  else if (/\b(eb bill|electricity|power bill|water bill|gas|recharge|internet|broadband)\b|மின்சாரம்|கட்டணம்/.test(lower))
+    category = "Utilities";
+  else if (/\b(salon|self|parlour|treat|dress)\b|சுய|உடை/.test(lower))
+    category = "Personal & Self-Care";
 
   return {
     intent: "log_expense",

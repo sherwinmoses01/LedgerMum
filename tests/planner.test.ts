@@ -18,7 +18,7 @@ const baseInput = {
     },
     {
       occurred_at: "2025-10-15T12:00:00+05:30",
-      amount: 31200,
+      amount: 32240, // 31 days in Oct × ₹1,040/day
       direction: "debit" as const,
       category: "Groceries",
       merchant: "Sri Murugan Stores",

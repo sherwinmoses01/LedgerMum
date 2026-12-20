@@ -52,8 +52,11 @@ export async function GET(request: Request) {
       admin.from("goals").select("*").eq("user_id", profile.id),
     ]);
 
+    const language = profile.language === "ta" ? "ta" : "en";
     const summary = computePlanSummary({
-      userName: profile.name || "Amma",
+      userName: profile.name || "",
+      city: profile.city ?? null,
+      language,
       isDemo: Boolean(profile.is_demo),
       asOf: today,
       view: "day",
@@ -69,9 +72,10 @@ export async function GET(request: Request) {
       txnsRes.data ?? [],
       today,
       summary.upcomingBills,
-      summary.balance
+      summary.balance,
+      language
     );
-    const text = await generateSuggestionText(structured);
+    const text = await generateSuggestionText(structured, language);
 
     await admin.from("suggestions").insert({
       user_id: profile.id,

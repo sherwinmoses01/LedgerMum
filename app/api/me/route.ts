@@ -7,7 +7,17 @@ export async function GET() {
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const { data: profile } = await supabase.from("profiles").select("*").eq("id", user.id).maybeSingle();
-  return NextResponse.json({ user: { id: user.id, email: user.email }, profile });
+  let googleConnected = false;
+  const admin = createAdminClient();
+  if (admin) {
+    const { data: conn } = await admin
+      .from("google_connections")
+      .select("user_id")
+      .eq("user_id", user.id)
+      .maybeSingle();
+    googleConnected = Boolean(conn?.user_id);
+  }
+  return NextResponse.json({ user: { id: user.id, email: user.email }, profile, googleConnected });
 }
 
 export async function DELETE() {

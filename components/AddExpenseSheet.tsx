@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { X, Camera, Loader2, Check } from "lucide-react";
 import { CATEGORIES } from "@/lib/types";
+import { UI_CONFIG } from "@/lib/config";
+import { useT } from "@/lib/i18n";
 
 export function AddExpenseSheet({
   open,
@@ -13,11 +15,12 @@ export function AddExpenseSheet({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  const { t } = useT();
   const [amount, setAmount] = useState("");
-  const [category, setCategory] = useState<string>("Vegetables & Dairy");
+  const [category, setCategory] = useState<string>("Groceries");
   const [merchant, setMerchant] = useState("");
   const [note, setNote] = useState("");
-  const [mode, setMode] = useState("UPI");
+  const [mode, setMode] = useState<string>(UI_CONFIG.paymentModes[0]);
   const [saving, setSaving] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -39,12 +42,12 @@ export function AddExpenseSheet({
           setCategory(data.prefill.category);
         }
         if (data.prefill.note) setNote(data.prefill.note);
-        setMessage("Filled from bill photo — please confirm before saving.");
+        setMessage(t("expense.billPrefilled"));
       } else {
-        setMessage(data.message || "Could not read photo — please type the amount.");
+        setMessage(data.message || t("expense.billUnavailable"));
       }
     } catch {
-      setMessage("Bill reader unavailable right now.");
+      setMessage(t("expense.billUnavailable"));
     } finally {
       setScanning(false);
     }
@@ -54,7 +57,7 @@ export function AddExpenseSheet({
     e.preventDefault();
     const num = Number(amount);
     if (!Number.isFinite(num) || num <= 0) {
-      setMessage("Please enter a valid amount.");
+      setMessage(t("expense.invalidAmount"));
       return;
     }
     setSaving(true);
@@ -75,7 +78,7 @@ export function AddExpenseSheet({
       });
       if (!res.ok) {
         const d = await res.json();
-        setMessage(d.error || "Could not save expense.");
+        setMessage(d.error || t("common.errorGeneric"));
         return;
       }
       setAmount("");
@@ -93,16 +96,16 @@ export function AddExpenseSheet({
       <div className="fixed inset-0 bg-black/40 animate-fade-in" onClick={onClose} />
       <form
         onSubmit={handleSave}
-        className="animate-slide-up relative z-10 w-full max-w-[480px] rounded-t-[28px] bg-[#faf8f4] px-5 pt-4 pb-8 shadow-2xl"
+        className="animate-slide-up relative z-10 w-full max-w-[480px] rounded-t-[28px] bg-canvas px-5 pt-4 pb-8 shadow-2xl"
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[#d6cfc2]" />
-        <div className="flex items-center justify-between pb-3 border-b border-[#eae4da]">
-          <h2 className="text-base font-bold text-[#17211c]">Add expense</h2>
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong" />
+        <div className="flex items-center justify-between border-b border-line pb-3">
+          <h2 className="text-base font-bold text-ink">{t("expense.title")}</h2>
           <button
             type="button"
             onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-[#eae4da] bg-white"
-            aria-label="Close"
+            className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card"
+            aria-label={t("common.close")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -110,27 +113,27 @@ export function AddExpenseSheet({
 
         <div className="mt-4 space-y-3.5">
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#5d6963]">Amount (₹)</label>
+            <label className="mb-1 block text-xs font-semibold text-muted">{t("expense.amount")}</label>
             <input
               type="number"
               inputMode="decimal"
               step="0.01"
-              placeholder="e.g. 120"
+              placeholder="0"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               required
               autoFocus
-              className="tabular-nums w-full rounded-2xl border border-[#eae4da] bg-white px-4 py-3 text-2xl font-bold text-[#17211c] outline-none focus:border-[#1b5e4a]"
+              className="tabular-nums w-full rounded-2xl border border-line bg-card px-4 py-3 text-2xl font-bold text-ink outline-none focus:border-brand"
             />
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#5d6963]">Category</label>
+              <label className="mb-1 block text-xs font-semibold text-muted">{t("expense.category")}</label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full rounded-2xl border border-[#eae4da] bg-white px-3 py-3 text-sm font-medium text-[#17211c] outline-none focus:border-[#1b5e4a]"
+                className="w-full rounded-2xl border border-line bg-card px-3 py-3 text-sm font-medium text-ink outline-none focus:border-brand"
               >
                 {CATEGORIES.filter((c) => c !== "Salary").map((c) => (
                   <option key={c} value={c}>
@@ -140,13 +143,13 @@ export function AddExpenseSheet({
               </select>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-semibold text-[#5d6963]">Paid via</label>
+              <label className="mb-1 block text-xs font-semibold text-muted">{t("expense.mode")}</label>
               <select
                 value={mode}
                 onChange={(e) => setMode(e.target.value)}
-                className="w-full rounded-2xl border border-[#eae4da] bg-white px-3 py-3 text-sm font-medium text-[#17211c] outline-none focus:border-[#1b5e4a]"
+                className="w-full rounded-2xl border border-line bg-card px-3 py-3 text-sm font-medium text-ink outline-none focus:border-brand"
               >
-                {["UPI", "Cash", "Card", "NetBanking", "AutoDebit"].map((m) => (
+                {UI_CONFIG.paymentModes.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -156,19 +159,19 @@ export function AddExpenseSheet({
           </div>
 
           <div>
-            <label className="mb-1 block text-xs font-semibold text-[#5d6963]">Shop or note (optional)</label>
+            <label className="mb-1 block text-xs font-semibold text-muted">{t("expense.note")}</label>
             <input
               type="text"
-              placeholder="e.g. Aavin milk, Veg vendor"
+              placeholder={t("expense.notePlaceholder")}
               value={merchant}
               onChange={(e) => setMerchant(e.target.value)}
-              className="w-full rounded-2xl border border-[#eae4da] bg-white px-4 py-3 text-sm text-[#17211c] outline-none focus:border-[#1b5e4a]"
+              className="w-full rounded-2xl border border-line bg-card px-4 py-3 text-sm text-ink outline-none focus:border-brand"
             />
           </div>
 
-          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-[#c9c0b1] bg-white/80 py-3 text-xs font-semibold text-[#1b5e4a] hover:bg-white">
+          <label className="flex cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-line-strong bg-card/80 py-3 text-xs font-semibold text-brand hover:bg-card">
             {scanning ? <Loader2 className="h-4 w-4 animate-spin" /> : <Camera className="h-4 w-4" />}
-            {scanning ? "Reading bill photo..." : "Scan bill photo (Gemini)"}
+            {scanning ? t("expense.scanningBill") : t("expense.scanBill")}
             <input
               type="file"
               accept="image/*"
@@ -182,16 +185,16 @@ export function AddExpenseSheet({
           </label>
 
           {message && (
-            <p className="rounded-xl bg-[#ecf8f3] px-3 py-2 text-xs text-[#0d7a56]">{message}</p>
+            <p className="rounded-xl bg-ok-bg px-3 py-2 text-xs text-ok">{message}</p>
           )}
 
           <button
             type="submit"
             disabled={saving}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#1b5e4a] py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#154b3b] disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover disabled:opacity-60"
           >
             {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-            Save expense
+            {t("expense.saveExpense")}
           </button>
         </div>
       </form>

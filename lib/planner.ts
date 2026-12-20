@@ -3,17 +3,20 @@
 
 import {
   addDays,
+  daysInMonth,
   diffDays,
   endOfDayISTIso,
   formatShortDate,
   parseDateUTC,
   safeDateInMonth,
 } from "./clock.ts";
+import { PLANNER_CONFIG } from "./config.ts";
 import type {
   Allowance,
   BreakdownLine,
   Goal,
   IncomeSource,
+  Language,
   MedicalItem,
   PlanStatus,
   PlanSummary,
@@ -25,6 +28,8 @@ import type {
 
 export interface PlannerInput {
   userName: string;
+  city?: string | null;
+  language?: Language;
   isDemo: boolean;
   asOf: string; // YYYY-MM-DD
   view: PlanView;
@@ -41,20 +46,13 @@ export interface PlannerInput {
   medicalItems: Pick<MedicalItem, "kind" | "for_whom" | "amount" | "frequency" | "renewal_date">[];
   allowance: Pick<Allowance, "monthly_amount" | "protected"> | null;
   goals: Pick<Goal, "label" | "target_amount" | "saved_amount" | "target_date">[];
-  extraClasses?: { class_type: string; amount: number; frequency: "monthly" | "quarterly" | "yearly"; due_day: number | null }[];
+  extraClasses?: {
+    class_type: string;
+    amount: number;
+    frequency: "monthly" | "quarterly" | "yearly";
+    due_day: number | null;
+  }[];
 }
-
-const FIXED_BILL_CATEGORIES = new Set([
-  "rent",
-  "emi",
-  "education",
-  "school fees",
-  "investments",
-  "sip",
-  "insurance",
-  "extra classes",
-  "tuition",
-]);
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -85,7 +83,7 @@ export function getBalanceAsOf(
 }
 
 /**
- * Returns the next payday strictly after `asOf` (e.g., on 2025-11-02 with credit_day=1 -> 2025-12-01).
+ * Returns the next payday strictly after `asOf`.
  */
 export function getNextPayday(
   incomeSources: PlannerInput["incomeSources"],
@@ -96,7 +94,6 @@ export function getNextPayday(
   const month = d.getUTCMonth() + 1;
 
   if (incomeSources.length === 0) {
-    // Fallback: 1st of next month
     const nextMonth = month === 12 ? 1 : month + 1;
     const nextYear = month === 12 ? year + 1 : year;
     return safeDateInMonth(nextYear, nextMonth, 1);
@@ -167,7 +164,9 @@ export function getBillsBetween(
     }
   }
 
-  return items.sort((a, b) => (a.dueDate === b.dueDate ? b.amount - a.amount : a.dueDate.localeCompare(b.dueDate)));
+  return items.sort((a, b) =>
+    a.dueDate === b.dueDate ? b.amount - a.amount : a.dueDate.localeCompare(b.dueDate)
+  );
 }
 
 export function annualizeMedicalItems(medicalItems: PlannerInput["medicalItems"]): number {
@@ -176,7 +175,7 @@ export function annualizeMedicalItems(medicalItems: PlannerInput["medicalItems"]
     const amt = Number(item.amount);
     if (item.frequency === "monthly") total += amt * 12;
     else if (item.frequency === "quarterly") total += amt * 4;
-    else total += amt; // yearly or one_time buffer
+    else total += amt;
   }
   return round2(total);
 }
@@ -194,15 +193,11 @@ export function annualizeExtraClasses(
   return round2(total);
 }
 
-export function monthlyGoalContribution(
-  goals: PlannerInput["goals"],
-  asOf: string
-): number {
+export function monthlyGoalContribution(goals: PlannerInput["goals"], asOf: string): number {
   let total = 0;
   for (const g of goals) {
     const remaining = Math.max(0, Number(g.target_amount) - Number(g.saved_amount));
-    if (remaining <= 0) continue;
-    if (!g.target_date) continue;
+    if (remaining <= 0 || !g.target_date) continue;
     const daysLeft = Math.max(30, diffDays(asOf, g.target_date));
     const monthsLeft = Math.max(1, Math.ceil(daysLeft / 30));
     total += remaining / monthsLeft;
@@ -210,15 +205,11 @@ export function monthlyGoalContribution(
   return round2(total);
 }
 
-export function annualGoalContribution(
-  goals: PlannerInput["goals"],
-  asOf: string
-): number {
+export function annualGoalContribution(goals: PlannerInput["goals"], asOf: string): number {
   let total = 0;
   for (const g of goals) {
     const remaining = Math.max(0, Number(g.target_amount) - Number(g.saved_amount));
-    if (remaining <= 0) continue;
-    if (!g.target_date) continue;
+    if (remaining <= 0 || !g.target_date) continue;
     const daysLeft = Math.max(30, diffDays(asOf, g.target_date));
     if (daysLeft <= 365) {
       total += remaining;
@@ -230,12 +221,13 @@ export function annualGoalContribution(
 }
 
 /**
- * Estimates typical daily everyday (non-bill) spend from the median of the last 3 completed months.
+ * Estimates typical daily everyday (non-bill) spend from the median of the last N completed months,
+ * dividing each month by its actual calendar day count.
  */
 export function getTypicalDailySpend(
   transactions: PlannerInput["transactions"],
   asOf: string,
-  fallback = 1000
+  fallback = PLANNER_CONFIG.defaultFallbackDailySpend
 ): number {
   const cutoff = new Date(endOfDayISTIso(asOf)).getTime();
   const byMonth = new Map<string, number>();
@@ -245,7 +237,7 @@ export function getTypicalDailySpend(
     const time = new Date(t.occurred_at).getTime();
     if (time > cutoff) continue;
     const cat = (t.category ?? "").toLowerCase();
-    if (FIXED_BILL_CATEGORIES.has(cat)) continue;
+    if (PLANNER_CONFIG.fixedBillCategories.has(cat)) continue;
     const ym = t.occurred_at.slice(0, 7);
     byMonth.set(ym, (byMonth.get(ym) ?? 0) + Number(t.amount));
   }
@@ -254,13 +246,17 @@ export function getTypicalDailySpend(
   const completed = Array.from(byMonth.entries())
     .filter(([ym]) => ym < currentYM)
     .sort((a, b) => b[0].localeCompare(a[0]))
-    .slice(0, 3)
-    .map(([, sum]) => sum / 30);
+    .slice(0, PLANNER_CONFIG.typicalSpendLookbackMonths)
+    .map(([ym, sum]) => {
+      const [y, m] = ym.split("-").map(Number);
+      return sum / daysInMonth(y, m);
+    });
 
   if (completed.length === 0) return fallback;
   completed.sort((a, b) => a - b);
   const mid = Math.floor(completed.length / 2);
-  const median = completed.length % 2 === 0 ? (completed[mid - 1] + completed[mid]) / 2 : completed[mid];
+  const median =
+    completed.length % 2 === 0 ? (completed[mid - 1] + completed[mid]) / 2 : completed[mid];
   return round2(median || fallback);
 }
 
@@ -268,7 +264,7 @@ export function computeStatus(
   dailyAvailable: number,
   typicalDailySpend: number,
   forecastEndBalance: number,
-  safetyFloor = 2000
+  safetyFloor = PLANNER_CONFIG.safetyFloor
 ): PlanStatus {
   if (dailyAvailable < 0 || forecastEndBalance < safetyFloor) return "red";
   if (typicalDailySpend <= 0) return "green";
@@ -292,18 +288,31 @@ function getAllowanceLeftThisMonth(
       if (!t.occurred_at.startsWith(monthPrefix)) return false;
       if (new Date(t.occurred_at).getTime() > cutoff) return false;
       const cat = (t.category ?? "").toLowerCase();
-      return cat.includes("personal") || cat.includes("self-care") || cat.includes("allowance");
+      return PLANNER_CONFIG.allowanceMatchTerms.some((term) => cat.includes(term));
     })
     .reduce((sum, t) => sum + Number(t.amount), 0);
   return round2(Math.max(0, Number(allowance.monthly_amount) - spent));
 }
 
 export function computePlanSummary(input: PlannerInput): PlanSummary {
-  const { asOf, view, incomeSources, recurringBills, medicalItems, allowance, goals, transactions, openingBalance = 0 } = input;
+  const {
+    asOf,
+    view,
+    incomeSources,
+    recurringBills,
+    medicalItems,
+    allowance,
+    goals,
+    transactions,
+    openingBalance = 0,
+  } = input;
+  const language: Language = input.language === "ta" ? "ta" : "en";
+  const locale = language === "ta" ? "ta-IN" : "en-IN";
+
   const balance = getBalanceAsOf(transactions, asOf, openingBalance);
   const nextPayday = getNextPayday(incomeSources, asOf);
   const daysToPayday = Math.max(1, diffDays(asOf, nextPayday));
-  const typicalDailySpend = getTypicalDailySpend(transactions, asOf, 1040);
+  const typicalDailySpend = getTypicalDailySpend(transactions, asOf);
 
   const billsBeforePayday = getBillsBetween(recurringBills, asOf, nextPayday);
   const billsBeforePaydayTotal = round2(billsBeforePayday.reduce((s, b) => s + b.amount, 0));
@@ -314,20 +323,29 @@ export function computePlanSummary(input: PlannerInput): PlanSummary {
   const monthLeft = round2(balance - billsBeforePaydayTotal - goalDueThisMonth - allowanceLeft);
   const daySafe = round2(monthLeft / daysToPayday);
 
-  const forecastEndBalance = round2(balance - billsBeforePaydayTotal - daysToPayday * typicalDailySpend);
+  const forecastEndBalance = round2(
+    balance - billsBeforePaydayTotal - daysToPayday * typicalDailySpend
+  );
 
   const warnings: string[] = [];
-  const bigEstimate = billsBeforePayday.find((b) => b.isEstimate && b.amount >= 10000);
+  const bigEstimate = billsBeforePayday.find(
+    (b) => b.isEstimate && b.amount >= PLANNER_CONFIG.bigEstimateThreshold
+  );
   if (bigEstimate) {
     warnings.push(
-      `${bigEstimate.label} (est. ₹${Math.round(bigEstimate.amount).toLocaleString("en-IN")}) is due on ${formatShortDate(bigEstimate.dueDate)}.`
+      language === "ta"
+        ? `${bigEstimate.label} (மதிப்பீடு ₹${Math.round(bigEstimate.amount).toLocaleString(locale)}) ${formatShortDate(bigEstimate.dueDate, locale)} அன்று வரவுள்ளது.`
+        : `${bigEstimate.label} (est. ₹${Math.round(bigEstimate.amount).toLocaleString(locale)}) is due on ${formatShortDate(bigEstimate.dueDate, locale)}.`
     );
   }
-  if (forecastEndBalance < 2000) {
-    warnings.push("Your forecast balance before payday is getting thin.");
+  if (forecastEndBalance < PLANNER_CONFIG.safetyFloor) {
+    warnings.push(
+      language === "ta"
+        ? "அடுத்த சம்பளம் முன் உங்கள் இருப்பு குறைய வாய்ப்புள்ளது."
+        : "Your forecast balance before payday is getting thin."
+    );
   }
 
-  // Rolling next 12 months
   const oneYearLater = addDays(asOf, 365);
   const annualIncome = round2(incomeSources.reduce((s, i) => s + Number(i.amount) * 12, 0));
   const billsNext12 = getBillsBetween(recurringBills, asOf, oneYearLater);
@@ -338,120 +356,212 @@ export function computePlanSummary(input: PlannerInput): PlanSummary {
   const annualExtra = annualizeExtraClasses(input.extraClasses ?? []);
 
   const yearLeft = round2(
-    balance + annualIncome - annualBillsTotal - annualExtra - annualAllowance - annualMedical - annualGoals
+    balance +
+      annualIncome -
+      annualBillsTotal -
+      annualExtra -
+      annualAllowance -
+      annualMedical -
+      annualGoals
   );
   const yearPerDay = round2(yearLeft / 365);
 
+  const baseMeta = {
+    view,
+    asOf,
+    nextPayday,
+    daysToPayday,
+    typicalDailySpend,
+    balance,
+    upcomingBills: billsBeforePayday,
+    forecastEndBalance,
+    warnings,
+    userName: input.userName,
+    city: input.city ?? null,
+    language,
+    isDemo: input.isDemo,
+  };
+
   if (view === "day") {
     const breakdown: BreakdownLine[] = [
-      { label: "Current balance", amount: balance, kind: "base" },
-      { label: `Upcoming bills (${billsBeforePayday.length})`, amount: -billsBeforePaydayTotal, kind: "subtract" },
+      { label: language === "ta" ? "தற்போதைய இருப்பு" : "Current balance", amount: balance, kind: "base" },
+      {
+        label:
+          language === "ta"
+            ? `வரவிருக்கும் பில்கள் (${billsBeforePayday.length})`
+            : `Upcoming bills (${billsBeforePayday.length})`,
+        amount: -billsBeforePaydayTotal,
+        kind: "subtract",
+      },
       ...(allowanceLeft > 0
-        ? [{ label: "Your protected allowance", amount: -allowanceLeft, kind: "subtract" as const }]
+        ? [
+            {
+              label: language === "ta" ? "பாதுகாக்கப்பட்ட சொந்த செலவு" : "Your protected allowance",
+              amount: -allowanceLeft,
+              kind: "subtract" as const,
+            },
+          ]
         : []),
       ...(goalDueThisMonth > 0
-        ? [{ label: "Goal savings until payday", amount: -goalDueThisMonth, kind: "subtract" as const }]
+        ? [
+            {
+              label: language === "ta" ? "இலக்கு சேமிப்பு" : "Goal savings until payday",
+              amount: -goalDueThisMonth,
+              kind: "subtract" as const,
+            },
+          ]
         : []),
-      { label: `Divided by ${daysToPayday} days to payday`, amount: daysToPayday, kind: "meta", note: `Next payday ${formatShortDate(nextPayday)}` },
-      { label: "Safe to spend today", amount: daySafe, kind: "result" },
+      {
+        label:
+          language === "ta"
+            ? `${daysToPayday} நாட்களால் வகுக்கப்பட்டது`
+            : `Divided by ${daysToPayday} days to payday`,
+        amount: daysToPayday,
+        kind: "meta",
+        note: `${language === "ta" ? "அடுத்த சம்பளம்" : "Next payday"} ${formatShortDate(nextPayday, locale)}`,
+      },
+      {
+        label: language === "ta" ? "இன்று செலவழிக்க பாதுகாப்பான தொகை" : "Safe to spend today",
+        amount: daySafe,
+        kind: "result",
+      },
     ];
 
     const topBill = billsBeforePayday[0];
     const supportingLine = topBill
-      ? `Next bill: ${topBill.label} on ${formatShortDate(topBill.dueDate)} · ${daysToPayday} days to payday`
-      : `${daysToPayday} days until payday (${formatShortDate(nextPayday)})`;
+      ? language === "ta"
+        ? `அடுத்த பில்: ${topBill.label} (${formatShortDate(topBill.dueDate, locale)}) · சம்பளம் வரை ${daysToPayday} நாட்கள்`
+        : `Next bill: ${topBill.label} on ${formatShortDate(topBill.dueDate, locale)} · ${daysToPayday} days to payday`
+      : language === "ta"
+      ? `அடுத்த சம்பளம் வரை ${daysToPayday} நாட்கள் (${formatShortDate(nextPayday, locale)})`
+      : `${daysToPayday} days until payday (${formatShortDate(nextPayday, locale)})`;
 
     return {
-      view,
-      asOf,
-      nextPayday,
-      daysToPayday,
+      ...baseMeta,
       heroAmount: Math.round(daySafe),
-      label: "Safe to spend today",
+      label: language === "ta" ? "இன்று செலவழிக்க பாதுகாப்பான தொகை" : "Safe to spend today",
       supportingLine,
       status: computeStatus(daySafe, typicalDailySpend, forecastEndBalance),
-      typicalDailySpend,
-      balance,
       breakdown,
-      upcomingBills: billsBeforePayday,
-      forecastEndBalance,
-      warnings,
-      userName: input.userName,
-      isDemo: input.isDemo,
     };
   }
 
   if (view === "month") {
     const breakdown: BreakdownLine[] = [
-      { label: "Current balance", amount: balance, kind: "base" },
-      { label: `Bills before ${formatShortDate(nextPayday)}`, amount: -billsBeforePaydayTotal, kind: "subtract" },
+      { label: language === "ta" ? "தற்போதைய இருப்பு" : "Current balance", amount: balance, kind: "base" },
+      {
+        label:
+          language === "ta"
+            ? `${formatShortDate(nextPayday, locale)} முன் பில்கள்`
+            : `Bills before ${formatShortDate(nextPayday, locale)}`,
+        amount: -billsBeforePaydayTotal,
+        kind: "subtract",
+      },
       ...(allowanceLeft > 0
-        ? [{ label: "Your protected allowance", amount: -allowanceLeft, kind: "subtract" as const }]
+        ? [
+            {
+              label: language === "ta" ? "பாதுகாக்கப்பட்ட சொந்த செலவு" : "Your protected allowance",
+              amount: -allowanceLeft,
+              kind: "subtract" as const,
+            },
+          ]
         : []),
       ...(goalDueThisMonth > 0
-        ? [{ label: "Goal savings due", amount: -goalDueThisMonth, kind: "subtract" as const }]
+        ? [
+            {
+              label: language === "ta" ? "இலக்கு சேமிப்பு" : "Goal savings due",
+              amount: -goalDueThisMonth,
+              kind: "subtract" as const,
+            },
+          ]
         : []),
-      { label: "Left for everyday spending", amount: monthLeft, kind: "result" },
+      {
+        label: language === "ta" ? "அன்றாட செலவுகளுக்கு மீதி" : "Left for everyday spending",
+        amount: monthLeft,
+        kind: "result",
+      },
     ];
 
     return {
-      view,
-      asOf,
-      nextPayday,
-      daysToPayday,
+      ...baseMeta,
       heroAmount: Math.round(monthLeft),
       perDayEquivalent: Math.round(daySafe),
-      label: "Left until payday",
-      supportingLine: `Covers ${daysToPayday} days until ${formatShortDate(nextPayday)} (≈ ₹${Math.round(daySafe).toLocaleString("en-IN")}/day)`,
+      label: language === "ta" ? "அடுத்த சம்பளம் வரை மீதி" : "Left until payday",
+      supportingLine:
+        language === "ta"
+          ? `${formatShortDate(nextPayday, locale)} வரை ${daysToPayday} நாட்கள் (≈ ₹${Math.round(daySafe).toLocaleString(locale)}/நாள்)`
+          : `Covers ${daysToPayday} days until ${formatShortDate(nextPayday, locale)} (≈ ₹${Math.round(daySafe).toLocaleString(locale)}/day)`,
       status: computeStatus(daySafe, typicalDailySpend, forecastEndBalance),
-      typicalDailySpend,
-      balance,
       breakdown,
-      upcomingBills: billsBeforePayday,
-      forecastEndBalance,
-      warnings,
-      userName: input.userName,
-      isDemo: input.isDemo,
     };
   }
 
   // Year view
   const breakdown: BreakdownLine[] = [
-    { label: "Current balance", amount: balance, kind: "base" },
-    { label: "Expected income (12 months)", amount: annualIncome, kind: "add" },
-    { label: "Fixed & annual bills (12 months)", amount: -annualBillsTotal, kind: "subtract" },
+    { label: language === "ta" ? "தற்போதைய இருப்பு" : "Current balance", amount: balance, kind: "base" },
+    {
+      label: language === "ta" ? "எதிர்பார்க்கப்படும் வருமானம் (12 மாதம்)" : "Expected income (12 months)",
+      amount: annualIncome,
+      kind: "add",
+    },
+    {
+      label: language === "ta" ? "நிலையான பில்கள் (12 மாதம்)" : "Fixed & annual bills (12 months)",
+      amount: -annualBillsTotal,
+      kind: "subtract",
+    },
     ...(annualExtra > 0
-      ? [{ label: "Extra classes (12 months)", amount: -annualExtra, kind: "subtract" as const }]
+      ? [
+          {
+            label: language === "ta" ? "சிறப்பு வகுப்புகள் (12 மாதம்)" : "Extra classes (12 months)",
+            amount: -annualExtra,
+            kind: "subtract" as const,
+          },
+        ]
       : []),
     ...(annualAllowance > 0
-      ? [{ label: "Your allowance (12 months)", amount: -annualAllowance, kind: "subtract" as const }]
+      ? [
+          {
+            label: language === "ta" ? "சொந்த செலவு (12 மாதம்)" : "Your allowance (12 months)",
+            amount: -annualAllowance,
+            kind: "subtract" as const,
+          },
+        ]
       : []),
     ...(annualMedical > 0
-      ? [{ label: "Medical buffer", amount: -annualMedical, kind: "subtract" as const }]
+      ? [
+          {
+            label: language === "ta" ? "மருத்துவ சேமிப்பு" : "Medical buffer",
+            amount: -annualMedical,
+            kind: "subtract" as const,
+          },
+        ]
       : []),
     ...(annualGoals > 0
-      ? [{ label: "Goal contributions", amount: -annualGoals, kind: "subtract" as const }]
+      ? [
+          {
+            label: language === "ta" ? "இலக்கு பங்களிப்புகள்" : "Goal contributions",
+            amount: -annualGoals,
+            kind: "subtract" as const,
+          },
+        ]
       : []),
-    { label: "Left for everyday spending (12 mo)", amount: yearLeft, kind: "result" },
+    {
+      label: language === "ta" ? "அடுத்த 12 மாதங்களுக்கு மீதி" : "Left for everyday spending (12 mo)",
+      amount: yearLeft,
+      kind: "result",
+    },
   ];
 
   return {
-    view,
-    asOf,
-    nextPayday,
-    daysToPayday,
+    ...baseMeta,
     heroAmount: Math.round(yearLeft),
     perDayEquivalent: Math.round(yearPerDay),
-    label: "Left for the next 12 months",
-    supportingLine: `About ₹${Math.round(yearPerDay).toLocaleString("en-IN")}/day after bills, allowance & medical buffer`,
+    label: language === "ta" ? "அடுத்த 12 மாதங்களுக்கு மீதி" : "Left for the next 12 months",
+    supportingLine:
+      language === "ta"
+        ? `பில்கள் மற்றும் சேமிப்புகளுக்குப் பிறகு ≈ ₹${Math.round(yearPerDay).toLocaleString(locale)}/நாள்`
+        : `About ₹${Math.round(yearPerDay).toLocaleString(locale)}/day after bills, allowance & medical buffer`,
     status: computeStatus(yearPerDay, typicalDailySpend, yearLeft),
-    typicalDailySpend,
-    balance,
     breakdown,
-    upcomingBills: billsBeforePayday,
-    forecastEndBalance,
-    warnings,
-    userName: input.userName,
-    isDemo: input.isDemo,
   };
 }
