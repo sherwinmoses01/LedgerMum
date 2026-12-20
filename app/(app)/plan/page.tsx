@@ -61,11 +61,22 @@ function PlanContent() {
     setSyncMsg(null);
     try {
       const res = await fetch("/api/google/calendar/sync", { method: "POST" });
-      const data = await res.json();
-      if (data.needsConnect) {
-        setSyncMsg(t("profile.googleNotConnected"));
-      } else if (res.ok) {
-        setSyncMsg(`Added ${data.created} reminder(s).`);
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        setSyncMsg(`Added ${data.created} reminder(s) to Google Calendar.`);
+        return;
+      }
+      // Instant fallback: download RFC-5545 .ics file that opens in Google / Apple / Outlook Calendar
+      const icsRes = await fetch("/api/calendar/ics");
+      if (icsRes.ok) {
+        const blob = await icsRes.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "ledgermum-bill-reminders.ics";
+        a.click();
+        URL.revokeObjectURL(url);
+        setSyncMsg("Downloaded ledgermum-bill-reminders.ics — open it to add all bill reminders to your calendar (or tap the calendar icon on any bill for 1-tap Google Calendar).");
       } else {
         setSyncMsg(data.error || t("common.errorGeneric"));
       }

@@ -1,9 +1,25 @@
 "use client";
 
-import { Calendar, Pencil } from "lucide-react";
+import { Calendar, CalendarPlus, Pencil } from "lucide-react";
 import { formatINR, type UpcomingBillItem } from "@/lib/types";
-import { formatShortDate } from "@/lib/clock";
+import { addDays, formatShortDate } from "@/lib/clock";
 import { useT } from "@/lib/i18n";
+
+function buildGoogleCalendarUrl(bill: UpcomingBillItem): string {
+  const reminderDate = addDays(bill.dueDate, -2);
+  const endDate = addDays(reminderDate, 1);
+  const fmt = (s: string) => s.replace(/-/g, "");
+  const amt = Math.round(bill.amount).toLocaleString("en-IN");
+  const title = `LedgerMum: ${bill.label} due in 2 days (₹${amt}${bill.isEstimate ? " est." : ""})`;
+  const details = `Due date: ${bill.dueDate}. Added from LedgerMum.`;
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: title,
+    dates: `${fmt(reminderDate)}/${fmt(endDate)}`,
+    details,
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
 
 export function BillCard({
   bill,
@@ -34,10 +50,20 @@ export function BillCard({
           </p>
         </div>
       </div>
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-1.5">
         <span className="tabular-nums text-sm font-bold text-ink">
           {formatINR(bill.amount, { locale })}
         </span>
+        <a
+          href={buildGoogleCalendarUrl(bill)}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex h-8 w-8 items-center justify-center rounded-full border border-line text-brand hover:bg-ok-bg"
+          aria-label="Add to Google Calendar"
+          title="Add reminder to Google Calendar"
+        >
+          <CalendarPlus className="h-3.5 w-3.5" />
+        </a>
         {onEdit && (
           <button
             type="button"

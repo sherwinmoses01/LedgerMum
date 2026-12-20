@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -28,6 +28,17 @@ export default function ProfilePage() {
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get("google");
+    if (q === "not_configured") {
+      setMsg("Google OAuth isn't configured on the server yet. You can still export all bill reminders via Calendar (.ics) or 1-tap Google Calendar links on the Bills tab.");
+    } else if (q === "connected") {
+      setMsg("Google Calendar & Sheets connected!");
+    } else if (q === "error" || q === "missing_token") {
+      setMsg("Could not complete Google connection. Please try again.");
+    }
+  }, []);
 
   const { data: me } = useQuery({
     queryKey: ["me"],
