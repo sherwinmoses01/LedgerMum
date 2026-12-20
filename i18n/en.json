@@ -12,8 +12,44 @@
     "back": "Back",
     "confirm": "Confirm",
     "estimated": "estimated",
+    "today": "today",
+    "inDays": "in {days}d",
+    "undo": "Undo",
+    "deleted": "Removed",
+    "saved": "Saved",
     "defaultGreetingName": "there",
     "errorGeneric": "Something went wrong. Please try again."
+  },
+  "freq": {
+    "monthly": "Monthly",
+    "quarterly": "Quarterly",
+    "yearly": "Yearly",
+    "custom": "Custom",
+    "one_time": "One-time"
+  },
+  "medicalKinds": {
+    "medicine": "Medicine",
+    "insurance": "Insurance",
+    "checkup": "Checkup",
+    "other": "Other"
+  },
+  "hand": {
+    "title": "One-hand mode",
+    "desc": "Moves primary buttons, menu drawer, and actions to your dominant thumb.",
+    "right": "Right hand",
+    "left": "Left hand",
+    "reachMode": "Pull content lower",
+    "reachModeDesc": "Shifts upper headings into comfortable thumb reach.",
+    "swipeHint": "Swipe ↔ to switch · One-thumb layout"
+  },
+  "dock": {
+    "home": "Home",
+    "plan": "Plan",
+    "spend": "Spend",
+    "goals": "Goals",
+    "menu": "Menu",
+    "back": "Back",
+    "reach": "Reach"
   },
   "status": {
     "green": "Comfortable",
@@ -97,7 +133,10 @@
     "billPrefilled": "Filled from bill photo — please confirm before saving.",
     "billUnavailable": "Could not read photo — please type the amount.",
     "invalidAmount": "Please enter a valid amount.",
-    "saveExpense": "Save expense"
+    "saveExpense": "Save expense",
+    "quickAmounts": "Quick add",
+    "savedToast": "Saved {amount} · {category}",
+    "undoneToast": "Expense removed."
   },
   "voice": {
     "title": "Voice command",
@@ -129,6 +168,13 @@
     "noBills": "No bills due before payday.",
     "addBill": "Add bill",
     "editBill": "Edit bill",
+    "addChild": "Add child",
+    "addMedical": "Add medical item",
+    "childName": "Child's name",
+    "childAge": "Age",
+    "childGrade": "Grade / Class",
+    "className": "Extra class (e.g. Tuition)",
+    "medicalFor": "For whom (plain label)",
     "billLabel": "Bill name",
     "billAmount": "Amount (₹)",
     "billDueDay": "Due day (1–31)",
@@ -188,6 +234,11 @@
     "googleNotConnected": "Not connected",
     "connectGoogle": "Connect Google Calendar & Sheets",
     "exportSheets": "Export transactions to Google Sheet",
+    "exportCsv": "Download CSV export",
+    "exportCsvDone": "Downloaded transactions CSV.",
+    "calendarIcsDone": "Downloaded bill reminders (.ics) — open to add to your calendar.",
+    "calendarSynced": "Added {count} reminder(s) to Google Calendar.",
+    "calendarSingle": "Add reminder to Google Calendar",
     "signOut": "Sign out",
     "deleteData": "Delete my data",
     "deleteConfirmTitle": "Delete your account?",

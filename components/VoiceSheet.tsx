@@ -1,10 +1,13 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { X, Mic, Square, Check, Loader2 } from "lucide-react";
-import { CATEGORIES } from "@/lib/types";
+import { Mic, Square, Check, Loader2 } from "lucide-react";
+import { BottomSheet } from "./BottomSheet";
+import { CATEGORIES, formatINR } from "@/lib/types";
 import { UI_CONFIG } from "@/lib/config";
 import { useT } from "@/lib/i18n";
+import { useHand } from "@/lib/handedness";
+import { useToast } from "@/lib/toast";
 
 interface ParsedVoice {
   transcript: string;
@@ -14,6 +17,19 @@ interface ParsedVoice {
   merchant?: string;
   answerText?: string | null;
 }
+
+const CONFIRM_CATS = [
+  "Vegetables & Dairy",
+  "Groceries",
+  "Quick Commerce",
+  "Transport",
+  "Fuel",
+  "Dining & Snacks",
+  "Medical",
+  "Education",
+  "Utilities",
+  "Other",
+] as const;
 
 export function VoiceSheet({
   open,
@@ -25,6 +41,8 @@ export function VoiceSheet({
   onSaved: () => void;
 }) {
   const { t, locale } = useT();
+  const { haptic } = useHand();
+  const { showToast } = useToast();
   const [recording, setRecording] = useState(false);
   const [processing, setProcessing] = useState(false);
   const [typedFallback, setTypedFallback] = useState("");
@@ -37,8 +55,6 @@ export function VoiceSheet({
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  if (!open) return null;
-
   function applyResult(data: ParsedVoice) {
     setParsed(data);
     if (data.intent === "log_expense") {
@@ -47,6 +63,7 @@ export function VoiceSheet({
         setConfirmCat(data.category);
       }
     }
+    haptic(12);
   }
 
   async function sendTranscript(transcript: string) {
@@ -96,6 +113,7 @@ export function VoiceSheet({
     recognition.maxAlternatives = 1;
     setRecording(true);
     setError(null);
+    haptic(15);
 
     recognition.onresult = (event) => {
       const text = event.results[0]?.[0]?.transcript;
@@ -112,6 +130,7 @@ export function VoiceSheet({
   async function startRecording() {
     setParsed(null);
     setError(null);
+    haptic(15);
     if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
       startBrowserSpeechFallback();
       return;
@@ -137,7 +156,7 @@ export function VoiceSheet({
           const data = await res.json();
           if (data.fallback) {
             setProcessing(false);
-            setError(t("voice.sttFallback"));
+            startBrowserSpeechFallback();
             return;
           }
           if (!res.ok) {
@@ -164,6 +183,7 @@ export function VoiceSheet({
   }
 
   function stopRecording() {
+    haptic(10);
     if (mediaRecorderRef.current?.state === "recording") {
       mediaRecorderRef.current.stop();
     }
@@ -191,9 +211,26 @@ export function VoiceSheet({
         }),
       });
       if (res.ok) {
+        const saved = await res.json();
+        const createdId: string | undefined = saved?.transaction?.id;
+        haptic(15);
         setParsed(null);
         onSaved();
         onClose();
+        showToast({
+          text: t("expense.savedToast", {
+            amount: formatINR(num, { locale }),
+            category: confirmCat,
+          }),
+          undoLabel: t("common.undo"),
+          onUndo: createdId
+            ? async () => {
+                await fetch(`/api/transactions/${createdId}`, { method: "DELETE" });
+                onSaved();
+                showToast({ text: t("expense.undoneToast"), tone: "warn" });
+              }
+            : undefined,
+        });
       } else {
         setError(t("common.errorGeneric"));
       }
@@ -205,93 +242,19 @@ export function VoiceSheet({
   const examples = [t("voice.exampleLog"), t("voice.exampleQuestion")];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
-      <div className="fixed inset-0 bg-black/40 animate-fade-in" onClick={onClose} />
-      <div className="animate-slide-up relative z-10 w-full max-w-[480px] rounded-t-[28px] bg-canvas px-5 pt-4 pb-8 shadow-2xl">
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-line-strong" />
-        <div className="flex items-center justify-between border-b border-line pb-3">
-          <div>
-            <h2 className="text-base font-bold text-ink">{t("voice.title")}</h2>
-            <p className="text-xs text-muted">{t("voice.subtitle")}</p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-line bg-card"
-            aria-label={t("common.close")}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-
-        <div className="mt-5 flex flex-col items-center">
-          <button
-            type="button"
-            onClick={recording ? stopRecording : startRecording}
-            disabled={processing}
-            className={`flex h-20 w-20 items-center justify-center rounded-full shadow-lg transition-all active:scale-95 ${
-              recording
-                ? "animate-pulse bg-danger text-white"
-                : "bg-brand text-white hover:bg-brand-hover"
-            }`}
-            aria-label={recording ? t("voice.recording") : t("voice.tapToSpeak")}
-          >
-            {processing ? (
-              <Loader2 className="h-8 w-8 animate-spin" />
-            ) : recording ? (
-              <Square className="h-7 w-7 fill-current" />
-            ) : (
-              <Mic className="h-8 w-8" />
-            )}
-          </button>
-          <p className="mt-3 text-xs font-medium text-muted">
-            {processing
-              ? t("voice.processing")
-              : recording
-              ? t("voice.recording")
-              : t("voice.tapToSpeak")}
-          </p>
-        </div>
-
-        <div className="mt-5 flex gap-2">
-          <input
-            type="text"
-            value={typedFallback}
-            onChange={(e) => setTypedFallback(e.target.value)}
-            placeholder={t("voice.typePlaceholder")}
-            className="flex-1 rounded-2xl border border-line bg-card px-3.5 py-2.5 text-sm outline-none focus:border-brand"
-          />
-          <button
-            type="button"
-            onClick={() => typedFallback.trim() && sendTranscript(typedFallback)}
-            className="rounded-2xl bg-surface px-4 py-2.5 text-xs font-bold text-ink"
-          >
-            {t("voice.parse")}
-          </button>
-        </div>
-
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {examples.map((ex) => (
-            <button
-              key={ex}
-              type="button"
-              onClick={() => {
-                setTypedFallback(ex);
-                sendTranscript(ex);
-              }}
-              className="rounded-full border border-line bg-card px-3 py-1 text-[11px] font-medium text-muted hover:text-ink"
-            >
-              {ex}
-            </button>
-          ))}
-        </div>
-
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={t("voice.title")}
+      subtitle={t("voice.subtitle")}
+    >
+      <div className="space-y-4">
         {error && (
-          <p className="mt-3 rounded-xl bg-danger-bg px-3 py-2 text-xs text-danger">{error}</p>
+          <p className="rounded-xl bg-danger-bg px-3 py-2 text-xs text-danger">{error}</p>
         )}
 
         {parsed?.intent === "ask_question" && parsed.answerText && (
-          <div className="mt-4 rounded-2xl border border-ok-line bg-ok-bg p-4">
+          <div className="rounded-2xl border border-ok-line bg-ok-bg p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-ok">
               {t("voice.answerTitle")}
             </p>
@@ -300,35 +263,40 @@ export function VoiceSheet({
         )}
 
         {parsed?.intent === "log_expense" && (
-          <div className="mt-4 rounded-2xl border border-line bg-card p-4">
+          <div className="space-y-3 rounded-2xl border border-line bg-card p-4">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">
               {t("voice.confirmTitle")}
             </p>
-            <p className="mt-1 text-xs italic text-muted">&ldquo;{parsed.transcript}&rdquo;</p>
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <input
-                type="number"
-                value={confirmAmt}
-                onChange={(e) => setConfirmAmt(e.target.value)}
-                className="tabular-nums rounded-xl border border-line px-3 py-2 text-base font-bold text-ink"
-              />
-              <select
-                value={confirmCat}
-                onChange={(e) => setConfirmCat(e.target.value)}
-                className="rounded-xl border border-line px-2 py-2 text-xs font-medium text-ink"
-              >
-                {CATEGORIES.filter((c) => c !== "Salary").map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+            <p className="text-xs italic text-muted">&ldquo;{parsed.transcript}&rdquo;</p>
+            <input
+              type="number"
+              inputMode="decimal"
+              value={confirmAmt}
+              onChange={(e) => setConfirmAmt(e.target.value)}
+              className="tabular-nums w-full rounded-xl border border-line px-3 py-2.5 text-xl font-bold text-ink"
+            />
+            <div className="flex gap-1.5 overflow-x-auto no-scrollbar">
+              {CONFIRM_CATS.map((c) => (
+                <button
+                  key={c}
+                  type="button"
+                  onClick={() => {
+                    haptic(6);
+                    setConfirmCat(c);
+                  }}
+                  className={`min-h-[36px] shrink-0 rounded-full px-3 text-xs font-semibold ${
+                    confirmCat === c ? "bg-brand text-white" : "bg-surface text-muted"
+                  }`}
+                >
+                  {c}
+                </button>
+              ))}
             </div>
             <button
               type="button"
               onClick={confirmExpense}
               disabled={saving}
-              className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-brand py-3 text-sm font-bold text-white"
+              className="flex min-h-[50px] w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-bold text-white active:scale-[0.99]"
             >
               {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
               {t("voice.confirmSave")}
@@ -336,8 +304,73 @@ export function VoiceSheet({
           </div>
         )}
 
-        <p className="mt-4 text-center text-[11px] text-muted">{t("home.voiceFooter")}</p>
+        {/* Quick example chips (easy one-thumb demos!) */}
+        <div className="flex flex-col gap-1.5">
+          {examples.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => {
+                haptic(8);
+                setTypedFallback(ex);
+                sendTranscript(ex);
+              }}
+              className="min-h-[42px] w-full rounded-2xl border border-line bg-card px-4 text-left text-xs font-semibold text-ink active:scale-[0.99]"
+            >
+              &ldquo;{ex}&rdquo;
+            </button>
+          ))}
+        </div>
+
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={typedFallback}
+            onChange={(e) => setTypedFallback(e.target.value)}
+            placeholder={t("voice.typePlaceholder")}
+            className="min-h-[46px] flex-1 rounded-2xl border border-line bg-card px-3.5 text-sm outline-none focus:border-brand"
+          />
+          <button
+            type="button"
+            onClick={() => typedFallback.trim() && sendTranscript(typedFallback)}
+            className="min-h-[46px] rounded-2xl bg-surface px-4 text-xs font-bold text-ink active:scale-95"
+          >
+            {t("voice.parse")}
+          </button>
+        </div>
+
+        {/* Giant bottom-anchored thumb mic orb */}
+        <div className="flex flex-col items-center pt-1">
+          <button
+            type="button"
+            onClick={recording ? stopRecording : startRecording}
+            disabled={processing}
+            className={`flex h-24 w-24 items-center justify-center rounded-full shadow-xl transition-all active:scale-95 ${
+              recording
+                ? "animate-pulse bg-danger text-white ring-8 ring-danger/20"
+                : "bg-brand text-white hover:bg-brand-hover ring-8 ring-ok-bg"
+            }`}
+            aria-label={recording ? t("voice.recording") : t("voice.tapToSpeak")}
+          >
+            {processing ? (
+              <Loader2 className="h-9 w-9 animate-spin" />
+            ) : recording ? (
+              <Square className="h-8 w-8 fill-current" />
+            ) : (
+              <Mic className="h-9 w-9" />
+            )}
+          </button>
+          <p className="mt-3 text-xs font-semibold text-muted">
+            {processing
+              ? t("voice.processing")
+              : recording
+              ? t("voice.recording")
+              : t("voice.tapToSpeak")}
+          </p>
+        </div>
+
+        <p className="text-center text-[11px] text-muted">{t("home.voiceFooter")}</p>
       </div>
-    </div>
+    </BottomSheet>
   );
 }

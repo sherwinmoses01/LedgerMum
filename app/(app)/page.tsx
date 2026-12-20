@@ -3,20 +3,23 @@
 import { useState, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Menu, Plus, Mic, Volume2, Loader2, Sparkles, CalendarDays } from "lucide-react";
+import { Plus, Mic, Volume2, Loader2, Sparkles, CalendarDays } from "lucide-react";
 import { HeroNumber } from "@/components/HeroNumber";
 import { ViewSwitcher } from "@/components/ViewSwitcher";
 import { MenuDrawer } from "@/components/MenuDrawer";
 import { BreakdownSheet } from "@/components/BreakdownSheet";
 import { AddExpenseSheet } from "@/components/AddExpenseSheet";
 import { VoiceSheet } from "@/components/VoiceSheet";
+import { ThumbDock } from "@/components/ThumbDock";
 import { formatShortDate } from "@/lib/clock";
 import { formatINR, type PlanSummary, type PlanView } from "@/lib/types";
 import { useT } from "@/lib/i18n";
+import { useHand } from "@/lib/handedness";
 
 export default function HomePage() {
   const queryClient = useQueryClient();
   const { t, language, locale } = useT();
+  const { hand, haptic } = useHand();
   const [view, setView] = useState<PlanView>("day");
   const [menuOpen, setMenuOpen] = useState(false);
   const [explainOpen, setExplainOpen] = useState(false);
@@ -38,6 +41,7 @@ export default function HomePage() {
   async function refreshAll() {
     await queryClient.invalidateQueries({ queryKey: ["plan-summary"] });
     await queryClient.invalidateQueries({ queryKey: ["transactions"] });
+    await queryClient.invalidateQueries({ queryKey: ["transactions-progress"] });
   }
 
   async function handleLoadDemo() {
@@ -54,6 +58,7 @@ export default function HomePage() {
 
   async function handleSpeak() {
     if (!summary || speaking) return;
+    haptic(10);
     setSpeaking(true);
     const nextBill = summary.upcomingBills[0];
     const spokenAmount = formatINR(summary.heroAmount, { compact: view === "year", locale });
@@ -119,8 +124,14 @@ export default function HomePage() {
     touchStartX.current = null;
     const order: PlanView[] = ["day", "month", "year"];
     const idx = order.indexOf(view);
-    if (dx < -60 && idx < 2) setView(order[idx + 1]);
-    if (dx > 60 && idx > 0) setView(order[idx - 1]);
+    if (dx < -55 && idx < 2) {
+      haptic(8);
+      setView(order[idx + 1]);
+    }
+    if (dx > 55 && idx > 0) {
+      haptic(8);
+      setView(order[idx - 1]);
+    }
   }
 
   const isEmptyAccount =
@@ -128,47 +139,29 @@ export default function HomePage() {
 
   return (
     <div
-      className="flex min-h-dvh flex-col justify-between pb-[calc(env(safe-area-inset-bottom)+16px)]"
+      className="flex min-h-dvh flex-col justify-between touch-pan-y safe-pb-dock"
       onTouchStart={onTouchStart}
       onTouchEnd={onTouchEnd}
     >
-      <header className="flex items-center justify-between px-4 pt-4 pb-2">
-        <button
-          type="button"
-          onClick={() => setMenuOpen(true)}
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-ink shadow-xs active:scale-95"
-          aria-label={t("home.menu")}
-        >
-          <Menu className="h-5 w-5" />
-        </button>
-
-        <div className="flex flex-col items-center">
-          <span className="text-sm font-bold tracking-tight text-ink">{t("appName")}</span>
-          {summary && (
-            <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 text-[10px] font-semibold text-muted">
-              <CalendarDays className="h-3 w-3" />
+      {/* PASSIVE TOP DISPLAY ZONE — zero buttons required up top for one-hand ease */}
+      <header className="flex flex-col items-center justify-center px-4 pt-5 pb-1">
+        <span className="text-xs font-extrabold uppercase tracking-[0.2em] text-brand/80">
+          {t("appName")}
+        </span>
+        {summary && (
+          <div className="mt-1.5 inline-flex items-center gap-1.5 rounded-full bg-surface px-3 py-1 text-[11px] font-semibold text-muted">
+            <CalendarDays className="h-3.5 w-3.5 text-brand" />
+            <span>
               {summary.isDemo
                 ? t("home.demoBadge", { date: formatShortDate(summary.asOf, locale) })
                 : formatShortDate(summary.asOf, locale)}
             </span>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={handleSpeak}
-          disabled={!summary || speaking}
-          className={`flex h-11 w-11 items-center justify-center rounded-full border border-line bg-card text-brand shadow-xs active:scale-95 ${
-            speaking ? "animate-pulse bg-ok-bg" : ""
-          }`}
-          aria-label={t("home.listen")}
-          title={t("home.listen")}
-        >
-          <Volume2 className="h-5 w-5" />
-        </button>
+          </div>
+        )}
       </header>
 
-      <main className="flex flex-1 flex-col items-center justify-center px-2">
+      {/* COMFORT ZONE — Hero Number + Swipeable Switcher */}
+      <main className="reach-target flex flex-1 flex-col items-center justify-center px-2">
         {isLoading && (
           <div className="flex flex-col items-center py-20 text-muted">
             <Loader2 className="h-7 w-7 animate-spin text-brand" />
@@ -196,10 +189,13 @@ export default function HomePage() {
 
             <div className="mt-4 w-full px-5">
               <ViewSwitcher value={view} onChange={setView} />
+              <p className="mt-2.5 text-center text-[11px] font-medium text-muted/80">
+                {t("hand.swipeHint")}
+              </p>
             </div>
 
             {isEmptyAccount && (
-              <div className="mx-5 mt-8 rounded-2xl border border-line bg-card p-4 text-center shadow-xs">
+              <div className="mx-5 mt-6 w-[calc(100%-2.5rem)] rounded-2xl border border-line bg-card p-4 text-center shadow-xs">
                 <p className="text-sm font-semibold text-ink">{t("home.welcomeTitle")}</p>
                 <p className="mt-1 text-xs text-muted">{t("home.welcomeDesc")}</p>
                 <div className="mt-3 flex gap-2">
@@ -207,7 +203,7 @@ export default function HomePage() {
                     type="button"
                     onClick={handleLoadDemo}
                     disabled={loadingDemo}
-                    className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand py-2.5 text-xs font-bold text-white"
+                    className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand text-xs font-bold text-white active:scale-95"
                   >
                     {loadingDemo ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -218,7 +214,7 @@ export default function HomePage() {
                   </button>
                   <Link
                     href="/onboarding/1"
-                    className="flex flex-1 items-center justify-center rounded-xl border border-line bg-canvas py-2.5 text-xs font-bold text-ink"
+                    className="flex min-h-[44px] flex-1 items-center justify-center rounded-xl border border-line bg-canvas text-xs font-bold text-ink active:scale-95"
                   >
                     {t("home.startOnboarding")}
                   </Link>
@@ -229,29 +225,55 @@ export default function HomePage() {
         )}
       </main>
 
-      <footer className="px-5 pt-4">
-        <div className="flex items-center gap-3">
+      {/* THUMB ARC ACTION BAR — Mirrored automatically for Right vs Left hand */}
+      <section className="px-4 pt-3 pb-1">
+        <div
+          className={`flex items-center gap-2.5 ${
+            hand === "left" ? "flex-row-reverse" : ""
+          }`}
+        >
           <button
             type="button"
-            onClick={() => setAddOpen(true)}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-card py-3.5 text-sm font-bold text-ink shadow-xs transition active:scale-[0.98]"
+            onClick={handleSpeak}
+            disabled={!summary || speaking}
+            className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl border border-line bg-card text-brand shadow-xs transition active:scale-95 disabled:opacity-50 ${
+              speaking ? "animate-pulse bg-ok-bg ring-2 ring-ok/30" : ""
+            }`}
+            aria-label={t("home.listen")}
+            title={t("home.listen")}
           >
-            <Plus className="h-4.5 w-4.5 text-brand" />
+            <Volume2 className="h-5.5 w-5.5" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              haptic(8);
+              setAddOpen(true);
+            }}
+            className="flex h-14 flex-1 items-center justify-center gap-2 rounded-2xl border border-line bg-card text-sm font-bold text-ink shadow-xs transition active:scale-[0.98]"
+          >
+            <Plus className="h-5 w-5 text-brand" />
             {t("home.addExpense")}
           </button>
 
           <button
             type="button"
-            onClick={() => setVoiceOpen(true)}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-brand py-3.5 text-sm font-bold text-white shadow-md transition hover:bg-brand-hover active:scale-[0.98]"
+            onClick={() => {
+              haptic(12);
+              setVoiceOpen(true);
+            }}
+            className="flex h-14 flex-[1.15] items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-bold text-white shadow-md transition hover:bg-brand-hover active:scale-[0.98]"
           >
-            <Mic className="h-4.5 w-4.5" />
+            <Mic className="h-5 w-5" />
             {t("home.voice")}
           </button>
         </div>
 
-        <p className="mt-3 text-center text-[11px] text-muted">{t("home.voiceFooter")}</p>
-      </footer>
+        <p className="mt-2.5 text-center text-[10px] text-muted/80">{t("home.voiceFooter")}</p>
+      </section>
+
+      <ThumbDock onOpenMenu={() => setMenuOpen(true)} />
 
       <Suspense fallback={null}>
         <MenuDrawer

@@ -32,7 +32,7 @@ LedgerMum is designed around **Persona A2** (synthetic personal expenses dataset
 - **Non-Destructive Editing:** Updating setup merges bills safely instead of wiping ones added later. Bills and allowance can also be added, edited, and deleted inline from **Your Plan**.
 - **Voice Expense Logging & Spoken Daily Summary:** Powered by **ElevenLabs** (free plan with SHA-256 `tts_cache`, daily character cap, 10s recording limit, and automatic browser Web Speech API fallback). Always waits for confirmation before saving a voice-logged expense.
 - **Bill-Photo Reading & Smart Daily Tips:** **Gemini 3.5 Flash-Lite** (free tier, server-side only) prefills expenses from bill photos, categorises unresolved merchants in batches, and turns code-computed findings into one friendly daily tip.
-- **Google Calendar & Sheets Integration:** Optional, separate OAuth consent triggered only when the user taps *"Add reminders"* or *"Export"*.
+- **Google Calendar, `.ics`, & CSV/Sheets Export:** Optional OAuth sync plus **always-working** instant `.ics` bill-reminder download, 1-tap Google Calendar bill links, and CSV transaction export (zero OAuth required).
 - **Bilingual UI (English & தமிழ்):** Connected end-to-end via `useT()` across screens, menus, date/INR formatting, voice recognition, spoken summaries, and AI suggestion templates.
 - **Offline-Ready PWA:** Next.js `app/manifest.ts`, PNG/SVG icons (`192`, `512`, `svg`), and service worker (`public/sw.js`) caching the app shell and last plan response.
 - **Demo Time Machine:** Per-user `profiles.demo_as_of` clock anchored at **2 Nov 2025** lets judges step forward (`+3 days`, `+7 days`, reset) and watch real spending catch up with the forecast.
@@ -92,12 +92,27 @@ A single working mother checks spending on her phone while commuting, buying veg
 
 ---
 
-## 7. How the Twist & Format Shaped the Design
+## 7. How the Snowball Twist & Format Shaped the Design
 
-> **Note (Round 1 → Final):** Update this section with the exact Round 1/2 twist rule once announced, detailing how the twist is integrated into `lib/planner.ts`, the Supabase schema, and decision-making UI (not patched on top).
+### Snowball Twist: **One-Hand Operation** (*"Usable with one hand, start to finish."*)
+A single working mother checks her spending while holding groceries, a child's hand, or a bus rail. Rather than patching a floating button onto a desktop-style app, we re-architected every single screen around **ThumbFirst™ One-Hand Architecture**:
 
-- **Format influence:** Because the assigned format is a mobile-first web app/PWA, Home intentionally omits multi-chart clutter and focuses on one glanceable safe-to-spend number, delegating secondary views to the `☰` menu drawer and caching the last response for offline mobile use.
-- **Evolution since Round 1:** Hardened onboarding (empty defaults, multi-item entries, working CSV auto-fill, non-destructive bill merge), connected full English/Tamil i18n, added inline Bill/Allowance editing, upgraded actual-vs-planned progress charts, added PNG PWA icons (`192`/`512`), removed hardcoded demo secrets from source code, and added one-click Demo Login.
+| Ergonomic zone | What lives there | Why |
+|---|---|---|
+| **Top zone (passive display only)** | App wordmark, demo date pill, page titles | Never forces thumb stretching to top-left/top-right corners |
+| **Comfort zone (middle)** | Hero number, swipeable `Day / Month / Year` switcher, scrollable content | Easy horizontal thumb swipe (`↔`) and generous tap cards |
+| **Thumb arc (bottom 40%)** | Persistent `ThumbDock`, `+ Log`, `🎤 Voice`, `🔊 Listen`, sub-tabs, Search/Filter bar, Onboarding `Back / Next`, Login actions, Delete Confirm sheets | 100% of navigation and input sits within natural thumb reach (`≥44–56px` targets) |
+
+**Key one-hand engineering features:**
+- **Left / Right Handedness Mirroring (`lib/handedness.tsx`):** One-tap `L | R` switch on **Login**, inside **MenuDrawer**, and in **Profile & Settings** flips the `MenuDrawer` opening side, `ThumbDock` Menu trigger, Home action bar (`🔊` / `+ Log` / `🎤`), `BottomSheet` close buttons, and Onboarding `← Back / Next` bar to match the user's dominant thumb.
+- **Reachability Pull-Down Mode (`Reach` toggle):** Shifts upper headers and lists down into comfortable thumb reach (`14vh` transform) on tall phones.
+- **Custom One-Thumb Numeric Keypad (`components/ThumbKeypad.tsx`):** Inside **Add expense**, replaces awkward top-of-keyboard reaching with large bottom-aligned keys plus quick rupee chips (`+₹50`, `+₹100`, `+₹200`, `+₹500`, `+₹1000`) and category chips.
+- **Swipe-Down-to-Dismiss Bottom Sheets (`components/BottomSheet.tsx`):** Every modal — *How is this calculated?*, *Add expense*, *Voice*, *Edit Bill*, *Add Child*, *Add Medical*, *Add Goal*, *Category Picker*, and *Delete Account confirmation* — is a drag-to-dismiss bottom sheet.
+- **5-Second Undo Toast (`lib/toast.tsx`):** Mistaps happen with one hand; saving an expense (manual or voice) shows a bottom snackbar with one-tap **Undo** (`DELETE /api/transactions/[id]`).
+- **Tactile Haptic Feedback:** Subtle `navigator.vibrate()` pulses on key thumb actions (safe no-op where unsupported).
+
+- **Format influence:** Because the assigned format is a mobile-first installable PWA, Home focuses on one glanceable safe-to-spend number with offline caching (`public/sw.js` `v3`).
+- **Evolution since Round 1:** Re-designed the entire UI around ThumbFirst™ one-hand operation, added handedness mirroring & Reach mode, built `ThumbDock`, `ThumbKeypad`, `BottomSheet`, and 5s Undo toast, added full CRUD bottom sheets for Bills/Kids/Medical/Allowance, added instant **Calendar `.ics` + 1-tap Google Calendar links** and **CSV export** (both work with zero OAuth), fixed EN/TA live refresh across screens, fixed `PlanChart` theme tokens/locale, and stopped unnecessary `/api/me` fetches on `/login`.
 
 ---
 

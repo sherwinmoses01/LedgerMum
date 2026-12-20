@@ -14,8 +14,13 @@ import {
   ReceiptText,
   Settings,
   Compass,
+  Hand,
+  ArrowDownToLine,
 } from "lucide-react";
 import { useT } from "@/lib/i18n";
+import { useHand } from "@/lib/handedness";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Language } from "@/lib/types";
 
 export function MenuDrawer({
   open,
@@ -28,9 +33,11 @@ export function MenuDrawer({
   userName?: string;
   city?: string | null;
 }) {
-  const { t } = useT();
+  const { t, language, setLanguage } = useT();
+  const { hand, setHand, reachMode, toggleReachMode, haptic } = useHand();
   const pathname = usePathname();
   const searchParams = useSearchParams();
+  const queryClient = useQueryClient();
   const currentTab = searchParams.get("tab");
 
   if (!open) return null;
@@ -50,26 +57,56 @@ export function MenuDrawer({
 
   const subtitle = [userName?.trim(), city?.trim()].filter(Boolean).join(" · ");
 
+  async function quickSwitchLang(next: Language) {
+    haptic(8);
+    setLanguage(next);
+    await queryClient.invalidateQueries({ queryKey: ["plan-summary"] });
+    await queryClient.invalidateQueries({ queryKey: ["suggestion"] });
+    fetch("/api/me")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        const name = data?.profile?.name;
+        if (!name) return;
+        return fetch("/api/onboarding/profile", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name,
+            phone: data.profile.phone ?? undefined,
+            city: data.profile.city ?? undefined,
+            language: next,
+          }),
+        });
+      })
+      .catch(() => {});
+  }
+
   return (
     <div className="fixed inset-0 z-50 flex justify-center">
-      <div className="fixed inset-0 bg-black/35 animate-fade-in" onClick={onClose} />
-      <div className="relative flex w-full max-w-[480px] pointer-events-none">
-        <aside className="pointer-events-auto animate-slide-right flex h-full w-[84%] max-w-[340px] flex-col bg-canvas shadow-2xl">
-          <div className="flex items-center justify-between border-b border-line px-5 py-4">
-            <div>
-              <p className="text-base font-bold text-ink">{t("appName")}</p>
-              {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-card text-ink"
-              aria-label={t("common.close")}
-            >
-              <X className="h-5 w-5" />
-            </button>
+      <div
+        className="fixed inset-0 bg-black/35 animate-fade-in"
+        onClick={() => {
+          haptic(6);
+          onClose();
+        }}
+      />
+      <div
+        className={`relative flex w-full max-w-[480px] pointer-events-none ${
+          hand === "right" ? "justify-end" : "justify-start"
+        }`}
+      >
+        <aside
+          className={`pointer-events-auto flex h-full w-[86%] max-w-[350px] flex-col bg-canvas shadow-2xl ${
+            hand === "right" ? "animate-slide-left rounded-l-[28px]" : "animate-slide-right rounded-r-[28px]"
+          }`}
+        >
+          {/* Passive top identity — no tiny corner buttons required */}
+          <div className="px-5 pt-6 pb-3 border-b border-line">
+            <p className="text-base font-extrabold text-ink">{t("appName")}</p>
+            {subtitle && <p className="text-xs text-muted">{subtitle}</p>}
           </div>
 
+          {/* Scrollable navigation list — anchored nicely for thumb scrolling */}
           <nav className="flex-1 overflow-y-auto px-3 py-3">
             {items.map((item) => {
               const Icon = item.icon;
@@ -82,8 +119,13 @@ export function MenuDrawer({
                 <Link
                   key={item.href}
                   href={item.href}
-                  onClick={onClose}
-                  className={`mb-1 flex items-center gap-3.5 rounded-2xl px-3 py-3 transition-colors ${
+                  onClick={() => {
+                    haptic(8);
+                    onClose();
+                  }}
+                  className={`mb-1 flex min-h-[54px] items-center gap-3 rounded-2xl px-3 py-2.5 transition-colors active:scale-[0.98] ${
+                    hand === "left" ? "flex-row-reverse text-right" : ""
+                  } ${
                     isActive
                       ? "bg-ok-bg ring-1 ring-ok-line"
                       : "hover:bg-card active:bg-surface"
@@ -98,7 +140,7 @@ export function MenuDrawer({
                   >
                     <Icon className="h-5 w-5" />
                   </span>
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className={`text-sm font-semibold ${isActive ? "text-brand" : "text-ink"}`}>
                       {item.label}
                     </p>
@@ -109,8 +151,66 @@ export function MenuDrawer({
             })}
           </nav>
 
-          <div className="border-t border-line px-5 py-3 text-center text-[11px] text-muted">
-            {t("menu.footer")}
+          {/* Bottom Thumb Control Zone: Hand switch, Language switch, Reach, Close */}
+          <div className="space-y-2.5 border-t border-line bg-card/80 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+14px)]">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex flex-1 rounded-xl border border-line bg-surface p-0.5">
+                {(["left", "right"] as const).map((side) => (
+                  <button
+                    key={side}
+                    type="button"
+                    onClick={() => setHand(side)}
+                    className={`flex min-h-[38px] flex-1 items-center justify-center gap-1 rounded-lg text-xs font-bold transition ${
+                      hand === side ? "bg-card text-brand shadow-xs" : "text-muted"
+                    }`}
+                  >
+                    <Hand className="h-3.5 w-3.5" />
+                    {side === "left" ? "L" : "R"}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-1 rounded-xl border border-line bg-surface p-0.5">
+                {(["en", "ta"] as const).map((lang) => (
+                  <button
+                    key={lang}
+                    type="button"
+                    onClick={() => quickSwitchLang(lang)}
+                    className={`min-h-[38px] flex-1 rounded-lg text-xs font-bold transition ${
+                      language === lang ? "bg-card text-brand shadow-xs" : "text-muted"
+                    }`}
+                  >
+                    {lang === "en" ? "EN" : "தமிழ்"}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={toggleReachMode}
+                className={`flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-2xl border text-xs font-bold transition active:scale-95 ${
+                  reachMode
+                    ? "border-brand bg-ok-bg text-brand"
+                    : "border-line bg-card text-ink"
+                }`}
+              >
+                <ArrowDownToLine className="h-4 w-4" />
+                {t("dock.reach")}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  haptic(6);
+                  onClose();
+                }}
+                className="flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-2xl bg-ink text-xs font-bold text-white active:scale-95"
+              >
+                <X className="h-4 w-4" />
+                {t("common.close")}
+              </button>
+            </div>
           </div>
         </aside>
       </div>

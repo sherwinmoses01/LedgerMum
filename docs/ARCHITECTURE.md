@@ -44,4 +44,12 @@ Let `asOf` come from `lib/clock.ts` (`profiles.demo_as_of` for demo users, curre
 - **Money data:** `/api/transactions`, `/api/transactions/[id]`, `/api/transactions/photo`, `/api/bills` (`GET`/`POST`/`PATCH`/`DELETE`), `/api/goals`
 - **AI & Voice:** `/api/suggestions`, `/api/suggestions/[id]/{apply,dismiss}`, `/api/voice/{command,speak}`
 - **Google:** `/api/google/{connect,callback,calendar/sync,sheets/export}`
-- **Demo & System:** `/api/demo/{login,state,advance,reset,load-a2}`, `/api/cron/daily`, `/api/health`, `/api/me`
+- **Demo & System:** `/api/demo/{login,state,advance,reset,load-a2}`, `/api/calendar/ics`, `/api/export/csv`, `/api/household`, `/api/medical`, `/api/cron/daily`, `/api/health`, `/api/me`
+
+## 5. One-Hand Operation Architecture (Snowball Twist)
+- **State & Mirroring:** `lib/handedness.tsx` persists `hand` (`right` | `left`) and `reachMode` in `localStorage`, sets `data-hand` / `data-reach` on `<html>`, and provides safe `haptic()` feedback.
+- **Component Ergonomics:**
+  - `components/ThumbDock.tsx`: persistent bottom nav bar placing the Menu trigger on the user's dominant thumb edge.
+  - `components/BottomSheet.tsx`: drag-to-dismiss (`dy > 90px`) bottom sheet replacing all centered modals and top-corner close buttons.
+  - `components/ThumbKeypad.tsx`: custom bottom numeric keypad with quick rupee chips (`+₹50..+₹1000`).
+  - `lib/toast.tsx`: 5.5s bottom Undo snackbar protecting against one-hand mistaps via `DELETE /api/transactions/[id]`.

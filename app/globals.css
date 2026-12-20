@@ -64,6 +64,47 @@ body {
   }
 }
 
+/* Smooth sheet animations & one-hand utilities */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.touch-pan-y {
+  touch-action: pan-y;
+}
+
+.safe-pb-dock {
+  padding-bottom: calc(env(safe-area-inset-bottom) + 96px);
+}
+
+/* Reachability pull-down mode shifts upper content comfortably into the thumb arc */
+html[data-reach="on"] .reach-target {
+  transform: translateY(14vh);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+html[data-reach="off"] .reach-target,
+.reach-target {
+  transform: translateY(0);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes slideLeft {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-left {
+  animation: slideLeft 0.25s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 @keyframes slideUp {
   from {
     transform: translateY(100%);

@@ -3,6 +3,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { LanguageProvider } from "@/lib/i18n";
+import { HandProvider } from "@/lib/handedness";
+import { ToastProvider } from "@/lib/toast";
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(
@@ -25,7 +27,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>{children}</LanguageProvider>
+      <LanguageProvider>
+        <HandProvider>
+          <ToastProvider>{children}</ToastProvider>
+        </HandProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   );
 }

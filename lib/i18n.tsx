@@ -52,7 +52,11 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       // ignore storage errors
     }
 
-    // Hydrate from authenticated profile language if available
+    // Avoid firing an unauthenticated /api/me request on /login
+    if (typeof window !== "undefined" && window.location.pathname.startsWith("/login")) {
+      return;
+    }
+
     fetch("/api/me")
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {

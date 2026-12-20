@@ -2,13 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, Hand } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useT } from "@/lib/i18n";
+import { useHand } from "@/lib/handedness";
 
 export default function LoginPage() {
   const router = useRouter();
-  const { t } = useT();
+  const { t, language, setLanguage } = useT();
+  const { hand, setHand, haptic } = useHand();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -18,6 +20,7 @@ export default function LoginPage() {
   const [error, setError] = useState<string | null>(null);
 
   async function handleGoogle() {
+    haptic(8);
     setError(null);
     setLoading(true);
     try {
@@ -35,6 +38,7 @@ export default function LoginPage() {
   }
 
   async function handleDemoLogin() {
+    haptic(12);
     setError(null);
     setMessage(null);
     setDemoLoading(true);
@@ -56,6 +60,7 @@ export default function LoginPage() {
 
   async function handleEmailAuth(e: React.FormEvent) {
     e.preventDefault();
+    haptic(10);
     setError(null);
     setMessage(null);
     setLoading(true);
@@ -88,23 +93,38 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col justify-between px-6 py-10">
-      <div className="mt-8 text-center">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-brand text-2xl font-extrabold text-white shadow-md">
+    <main className="flex min-h-dvh flex-col justify-between px-5 pt-12 pb-[calc(env(safe-area-inset-bottom)+20px)]">
+      {/* Passive brand header in upper zone */}
+      <div className="text-center">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-[22px] bg-brand text-3xl font-extrabold text-white shadow-md">
           ₹
         </div>
         <h1 className="mt-5 text-3xl font-extrabold tracking-tight text-ink">
           {t("appName")}
         </h1>
-        <p className="mt-2 text-sm leading-relaxed text-muted">{t("tagline")}</p>
+        <p className="mx-auto mt-2 max-w-[280px] text-sm leading-relaxed text-muted">
+          {t("tagline")}
+        </p>
       </div>
 
-      <div className="my-8 space-y-4">
+      {/* ALL interactive auth controls anchored comfortably inside the bottom thumb arc */}
+      <div className="mt-auto space-y-3.5 pt-8">
+        {/* Instant One-Click Demo Login */}
+        <button
+          type="button"
+          onClick={handleDemoLogin}
+          disabled={demoLoading || loading}
+          className="flex min-h-[54px] w-full items-center justify-center gap-2 rounded-2xl border-2 border-brand bg-ok-bg text-sm font-bold text-brand shadow-xs transition active:scale-[0.99] disabled:opacity-60"
+        >
+          {demoLoading ? <Loader2 className="h-4.5 w-4.5 animate-spin" /> : <Sparkles className="h-4.5 w-4.5" />}
+          {t("auth.demoButton")}
+        </button>
+
         <button
           type="button"
           onClick={handleGoogle}
           disabled={loading || demoLoading}
-          className="flex w-full items-center justify-center gap-3 rounded-2xl border border-line bg-card py-3.5 text-sm font-semibold text-ink shadow-sm transition hover:bg-surface/40 active:scale-[0.99]"
+          className="flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl border border-line bg-card text-sm font-semibold text-ink shadow-xs transition active:scale-[0.99]"
         >
           <svg className="h-5 w-5" viewBox="0 0 24 24">
             <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
@@ -121,14 +141,14 @@ export default function LoginPage() {
           <span className="h-px flex-1 bg-line" />
         </div>
 
-        <form onSubmit={handleEmailAuth} className="space-y-3">
+        <form onSubmit={handleEmailAuth} className="space-y-2.5">
           <input
             type="email"
             required
             placeholder={t("auth.emailPlaceholder")}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full rounded-2xl border border-line bg-card px-4 py-3 text-sm outline-none focus:border-brand"
+            className="min-h-[48px] w-full rounded-2xl border border-line bg-card px-4 text-sm outline-none focus:border-brand"
           />
           <input
             type="password"
@@ -137,7 +157,7 @@ export default function LoginPage() {
             placeholder={t("auth.passwordPlaceholder")}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="w-full rounded-2xl border border-line bg-card px-4 py-3 text-sm outline-none focus:border-brand"
+            className="min-h-[48px] w-full rounded-2xl border border-line bg-card px-4 text-sm outline-none focus:border-brand"
           />
 
           {error && (
@@ -150,7 +170,7 @@ export default function LoginPage() {
           <button
             type="submit"
             disabled={loading || demoLoading}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-brand py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover disabled:opacity-60"
+            className="flex min-h-[52px] w-full items-center justify-center gap-2 rounded-2xl bg-brand text-sm font-bold text-white shadow-sm transition hover:bg-brand-hover active:scale-[0.99] disabled:opacity-60"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {mode === "signin" ? t("auth.signIn") : t("auth.signUp")}
@@ -164,31 +184,46 @@ export default function LoginPage() {
             setError(null);
             setMessage(null);
           }}
-          className="w-full py-1 text-center text-xs font-medium text-muted hover:text-ink"
+          className="min-h-[40px] w-full text-center text-xs font-semibold text-muted hover:text-ink"
         >
           {mode === "signin" ? t("auth.switchToSignUp") : t("auth.switchToSignIn")}
         </button>
 
-        {/* One-click Demo Login */}
-        <div className="rounded-2xl border border-ok-line bg-ok-bg/70 p-4 text-center">
-          <p className="text-xs text-muted">{t("auth.demoDesc")}</p>
-          <button
-            type="button"
-            onClick={handleDemoLogin}
-            disabled={demoLoading || loading}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-brand bg-card py-2.5 text-sm font-bold text-brand transition hover:bg-ok-bg active:scale-[0.99] disabled:opacity-60"
-          >
-            {demoLoading ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
-            {t("auth.demoButton")}
-          </button>
+        {/* Bottom quick toggles: Handedness + Language right at thumb edge */}
+        <div className="flex items-center gap-2 pt-1">
+          <div className="flex flex-1 rounded-xl border border-line bg-surface p-0.5">
+            {(["left", "right"] as const).map((side) => (
+              <button
+                key={side}
+                type="button"
+                onClick={() => setHand(side)}
+                className={`flex min-h-[36px] flex-1 items-center justify-center gap-1 rounded-lg text-[11px] font-bold ${
+                  hand === side ? "bg-card text-brand shadow-xs" : "text-muted"
+                }`}
+              >
+                <Hand className="h-3 w-3" /> {side === "left" ? "L" : "R"}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-1 rounded-xl border border-line bg-surface p-0.5">
+            {(["en", "ta"] as const).map((lang) => (
+              <button
+                key={lang}
+                type="button"
+                onClick={() => {
+                  haptic(6);
+                  setLanguage(lang);
+                }}
+                className={`min-h-[36px] flex-1 rounded-lg text-[11px] font-bold ${
+                  language === lang ? "bg-card text-brand shadow-xs" : "text-muted"
+                }`}
+              >
+                {lang === "en" ? "EN" : "தமிழ்"}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
-
-      <p className="text-center text-[11px] text-muted">{t("menu.footer")}</p>
     </main>
   );
 }
