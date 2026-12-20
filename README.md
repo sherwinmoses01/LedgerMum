@@ -221,8 +221,10 @@ LedgerMum/
 
 ## 12. Team Members
 
-- **Team Raptors** — add every teammate's GitHub username here before final submission:
+- **Team Raptors:**
   - `@sherwinmoses01`
+  - `@nandinis0824-cse`
+  - `@bhavana2504-cse`
 
 ---
 
